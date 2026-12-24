@@ -3,11 +3,10 @@
 set -eu
 source=$1
 out=$2
-root=$(mktemp -d)
-trap 'rm -rf -- "$root"' EXIT
-mkdir -p "$root/dev" "$root/proc" "$root/sys"
-arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=neon -O2 -Wall -Wextra -Werror -static -o "$root/init" "$source"
-cd "$root"
-printf '%s\n' . ./dev ./init ./proc ./sys | cpio -o -H newc --quiet --reproducible > "$root.cpio"
-gzip -n < "$root.cpio" > "$out"
-rm -f -- "$root.cpio"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$work/root/dev" "$work/root/proc" "$work/root/sys"
+arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=neon -O2 -Wall -Wextra -Werror -static -o "$work/root/init" "$source"
+cd "$work/root"
+printf '%s\n' . ./dev ./init ./proc ./sys | cpio -o -H newc --quiet --reproducible > "$work/cpio"
+gzip -n < "$work/cpio" > "$out"
