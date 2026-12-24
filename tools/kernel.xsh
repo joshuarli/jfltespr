@@ -27,7 +27,8 @@ proc build() {
     cwd: f"/work/{name}",
     network: false,
   )
-  let command = ["/bin/sh", "/repo/tools/kernel/build.sh", "/repo/kernel/virt-armv7.config"]
+  let patches = [f"/repo/patches/kernel/{entry.name}" for entry in fs.children(fp"{root}/patches/kernel")? |> sort-by .name]
+  let command = ["/bin/sh", "/repo/tools/kernel/build.sh", "/repo/kernel/virt-armv7.config", @patches]
   host.logged(
     host.budgeted(host.admits(), "jf-kernel", "3G", "90m", host.container_argv(box, command)),
     fp"{cache}/logs/kernel-virt.log",

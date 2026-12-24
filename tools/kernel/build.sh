@@ -1,8 +1,12 @@
 #!/bin/sh
-# Configures and builds an ARM kernel in $KBUILD_OUTPUT, failing when Kconfig drops a requested option.
-# Usage: build.sh FRAGMENT, from the kernel source directory
+# Patches, configures and builds an ARM kernel in $KBUILD_OUTPUT, failing when Kconfig drops a requested option.
+# Usage: build.sh FRAGMENT PATCH..., from the kernel source directory
 set -eu
 fragment=$1
+shift
+for change; do
+    patch -p1 -R -s -f --dry-run < "$change" > /dev/null || patch -p1 -N < "$change"
+done
 mkdir -p "$KBUILD_OUTPUT"
 make -s multi_v7_defconfig
 ./scripts/kconfig/merge_config.sh -m -O "$KBUILD_OUTPUT" "$KBUILD_OUTPUT/.config" "$fragment" > /dev/null
@@ -18,3 +22,4 @@ while read -r line; do
 done < "$fragment"
 [ "$lost" -eq 0 ]
 make -s -j20 zImage
+make -s -C tools/bootconfig CC=gcc OUTPUT="$KBUILD_OUTPUT/" "$KBUILD_OUTPUT/bootconfig"
