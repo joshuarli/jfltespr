@@ -24,7 +24,7 @@ Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CAC
 
 Builds run in `bwrap` on the pinned root filesystem with a cleared environment. Only `sync` has network access. On a host with `agent-admit`, each heavy command runs in its own memory budget and waits for room.
 
-Soong normally analyzes every module in the tree. For the emulator product that took 188 s, a 17 GiB budget and a list of hidden modules, and produced 177,488 actions. Builds here set `SOONG_PARTIAL_ANALYSIS` to the requested modules, so Soong keeps only what they need: 44 s, less than 8 GiB, no hidden modules, and 24,034 actions. These are single runs on a busy host. One upstream gap needed a fix, in `patches/build`.
+Soong normally analyzes every module in the tree. For the emulator product that took 188 s, a 17 GiB budget and a list of hidden modules, and produced 177,488 actions. `SOONG_PARTIAL_ANALYSIS` limits it to requested modules, but the request must include `droid`, which stands for the product's packages. Without it Soong reports no error and leaves most packages out of the images. An earlier version of this page reported 44 s and less than 8 GiB for 24,034 actions; that graph had the fault and was not a usable build of the product. With `droid`, analysis took about 45 s, was killed at 8 GiB, passed with 11 GiB, and produced 135,935 actions. These are single runs on a busy host, and no complete image has been built from that graph yet. One upstream gap needed a fix, in `patches/build`.
 
 The classic Ninja executor is selected because Siso, the tree's default, holds 4.3 GB for this product and does not leave room for compilers in an 8 GiB budget.
 
