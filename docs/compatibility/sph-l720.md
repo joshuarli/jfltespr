@@ -10,7 +10,7 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
 | Android 17 on a modern 32-bit kernel | Possible with one patch | The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
-| Current Google Play packages on ARMv7 | Statically available | Google still ships ARMv7 builds. Server acceptance is unverified. |
+| Current Google Play packages on ARMv7 | Statically available | A December 2026 Play Store is genuine and complete on ARMv7. The Play services build examined is from 2025. Neither has run, and server acceptance is unverified. |
 
 ## Kernel gates in the network BPF loader
 
@@ -92,7 +92,11 @@ There is no `vbmeta` partition or verified-boot support in the donor layout.
 
 - Play services 26.40.32 as redistributed by GrapheneOS (264032035) lists `armeabi-v7a` but has no ARMv7 `libgmscore.so`, so it cannot serve a 32-bit-only device. GrapheneOS's Play Store packages are 64-bit only.
 - Third-party listings show Google still publishing ARMv7-only Play services: variant 190300, Android 12 or later, up to 26.49.65 on 2026-12-17.
-- The same listings show an ARMv7-only Play Store up to 49.9.21 (February 2026) and combined arm64 and ARMv7 builds after that. Whether the combined builds are complete on ARMv7 has not been checked.
+- Play Store 52.9.21 (December 2026, version code 85292100) is a single APK with native code for four architectures. Its nine ARMv7 libraries are all ELF32 Arm and match the arm64 set by name. SHA-256 `444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2`.
+- Play services 25.16.33 (April 2025, version code 251633118) is ARMv7-only and includes `libgmscore.so`. SHA-256 `2d0796edbd2f85aa7f74ff8a578f38b66364bb13a07333e954e834027bbd8ea6`.
+- Both came from the Aptoide mirror with the owner's approval and are kept out of git. Their APK signatures verify, and their signers are the two Google certificates that the locked GrapheneOS `PackageExtInit.java` accepts. Its minimum version for Play services is 21.00, and it sets none for the Play Store.
+- No 2026 ARMv7 Play services package has been examined: the mirrors that list them require a browser check.
+- Nothing here has been installed or run. Whether this Play Store works with Play services that old, and whether Google's servers accept either, is unknown.
 - GrapheneOS's GmsCompat configuration is versioned against the builds it redistributes, so ARMv7 builds from Google need their own compatibility check.
 
 Account login, store access and updates on ARMv7 are unverified and need the owner's account.
