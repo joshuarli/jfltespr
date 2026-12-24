@@ -10,6 +10,8 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `sync` | The Android tree at the locked tag, after checking the manifest signature and commit |
 | `build-virtual-x86_64`, `build-virtual-armv7` | Android images for the emulator and for 32-bit ARM |
 | `boot-virtual-armv7` | The locked kernel built for QEMU's `virt` board, booted with the kernel and binder probe |
+| `bpf-virtual-armv7` | Android's network BPF programs loaded one by one on the ARMv7 guest |
+| `userspace-virtual-armv7` | Android's ARMv7 linker, C library and shell, built and run on the guest |
 | `apk` | Versions 1 and 2 of the fixture app, built without Soong or Gradle and signed with AOSP's public test key |
 
 `sh bootstrap/buildlib-tasks tools/tasks.xsh tasks --json` lists tasks, and `plan TASK --json` shows the steps a task would run.
@@ -22,7 +24,13 @@ Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CAC
 
 Builds run in `bwrap` on the pinned root filesystem with a cleared environment. Only `sync` has network access. On a host with `agent-admit`, each heavy command runs in its own memory budget and waits for room.
 
-Soong's module graph for the whole tree needs more than 22 GiB to analyze. `manifests/module-scope.json` hides modules the products do not use, mostly tests, automotive and Cuttlefish, which brings analysis to 188 s in a 17 GiB budget. A hidden module that something needs is reported as a missing dependency; add its directory to `keep`.
+Soong normally analyzes every module in the tree. For the emulator product that took 188 s, a 17 GiB budget and a list of hidden modules, and produced 177,488 actions. Builds here set `SOONG_PARTIAL_ANALYSIS` to the requested modules, so Soong keeps only what they need: 44 s, less than 8 GiB, no hidden modules, and 24,034 actions. These are single runs on a busy host. One upstream gap needed a fix, in `patches/build`.
+
+The classic Ninja executor is selected because Siso, the tree's default, holds 4.3 GB for this product and does not leave room for compilers in an 8 GiB budget.
+
+## Patches
+
+`patches/build` changes build tools and applies to every target. `patches/framework` applies only to the ARMv7 target, so the emulator product stays unmodified GrapheneOS. `tools/aosp.xsh` switches the tree between the two before each build.
 
 ## Trust
 

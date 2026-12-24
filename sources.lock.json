@@ -8,7 +8,8 @@
     "aosp_tag": "android-17.0.0_r2",
     "release_config": "cur",
     "build_number": "2026121600",
-    "build_datetime": "1797379200"
+    "build_datetime": "1797379200",
+    "clang": "clang-r596125"
   },
   "kernel": {
     "version": "6.18.71",

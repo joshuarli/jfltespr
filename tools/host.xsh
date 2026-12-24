@@ -9,6 +9,7 @@ type Android = {
   signer_ed25519: Str,
   aosp_tag: Str,
   release_config: Str,
+  clang: Str,
   build_number: Str,
   build_datetime: Str,
 }

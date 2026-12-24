@@ -5,16 +5,17 @@ use host
 type Check = {name: Str, ok: Bool, detail: Str}
 
 const GIB = 1073741824
-const REQUIRED_TOOLS = ["bwrap", "curl", "docker", "fd", "git", "tar"]
+const REQUIRED_TOOLS = ["bwrap", "curl", "docker", "git", "tar"]
 
 let root = host.repository()?
 let lock = host.lock(root)?
 let cache = host.cache()?
 
 proc tool(name: Str) -> Check {
-  match process.which(name) {
-    Ok(found) => Check(name: f"tool {name}", ok: true, detail: found.display())
-    Err(_) => Check(name: f"tool {name}", ok: false, detail: "not on PATH")
+  if let Ok(found) = process.which(name) {
+    Check(name: f"tool {name}", ok: true, detail: found.display())
+  } else {
+    Check(name: f"tool {name}", ok: false, detail: "not on PATH")
   }
 }
 
@@ -28,8 +29,16 @@ let memory = linux.meminfo()?
 let free = linux.disk_usage(cache)?.collect()[0].available
 var checks = [tool(name) for name in REQUIRED_TOOLS]
 checks += [
-  Check(name: "memory", ok: memory.total >= 48 * GIB, detail: f"{memory.total / GIB} GiB; analysis alone needs a 17 GiB budget"),
-  Check(name: "disk", ok: free >= 200 * GIB, detail: f"{free / GIB} GiB free; sources take 155 GiB and one build output about 150 GiB"),
+  Check(
+    name: "memory",
+    ok: memory.total >= 16 * GIB,
+    detail: f"{memory.total / GIB} GiB; an Android build needs an 8 GiB budget",
+  ),
+  Check(
+    name: "disk",
+    ok: free >= 200 * GIB,
+    detail: f"{free / GIB} GiB free; sources take 155 GiB and one build output about 150 GiB",
+  ),
   present("kvm", p"/dev/kvm", "no /dev/kvm: the x86_64 emulator would be too slow"),
   present("images", fp"{cache}/rootfs", "run the images task"),
   present("sources", fp"{cache}/grapheneos/build/soong/soong_ui.bash", "run the sync task"),

@@ -6,9 +6,9 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 
 | Route | State | Why |
 | --- | --- | --- |
-| Android 17 framework, 32-bit userspace | Open | The `aosp_arm` product, the ART ARM backend and 32-bit Bionic are still in the tree. No image has been built yet. |
+| Android 17 framework, 32-bit userspace | Partly shown | The linker, Bionic, shell and BoringSSL build for ARMv7 and run on the QEMU guest. ART and system_server have not run yet. |
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
-| Android 17 on a modern 32-bit kernel | Needs a framework patch | The network BPF loader refuses every 32-bit kernel. |
+| Android 17 on a modern 32-bit kernel | Possible with one patch | The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
 | Current Google Play packages on ARMv7 | Statically available | Google still ships ARMv7 builds. Server acceptance is unverified. |
 
@@ -30,6 +30,21 @@ These are support-policy checks. The comments beside them name real problems: a 
 Linux 5.15 needs one check removed, but 5.15 and 5.10 both reached end of life upstream on 2026-12-01. Linux 6.18 is maintained and is the base of the current mainline S4 work, but needs four or five removed. This repository locks 6.18.
 
 GrapheneOS also expects its own SELinux kernel flags (`SELinuxFlags.kernelSupportsSELinuxFlags()`). Without them, its restrictions on dynamic code loading and ptrace do not work. A mainline kernel lacks that patch set.
+
+### What happens without the checks
+
+The loader also rejects any program that the kernel could not compile to machine code. The 32-bit Arm JIT in Linux 6.18 has no support for atomic operations or function references, and Android's traffic accounting, tethering and IPv4-over-IPv6 programs use them.
+
+`make bpf-virtual-armv7` compiles Android's programs with the locked compiler and loads each one on the 6.18.71 guest:
+
+| Objects | Programs | JIT only | JIT with interpreter |
+| --- | --- | --- | --- |
+| Standard (`netd.o`, `offload.o`, `clatd.o`, `dscpPolicy.o`) | 34 | 20 load | 34 load, 14 of them interpreted |
+| Newer `@funcs` variants, chosen on 6.6.118 and later | 36 | 17 load | 34 load, 17 of them interpreted |
+
+The two `@funcs` programs that still fail use callbacks, which Linux allows only in compiled programs. Every program Android needs therefore runs on this CPU if the kernel keeps its BPF interpreter and the loader picks the standard objects. `patches/framework/0001-netbpfload-armv7.patch` makes both changes and lifts the 32-bit checks, on ARMv7 only. The patch has not been compiled yet.
+
+Interpreted accounting costs CPU time on every packet; how much has not been measured. Keeping the interpreter also departs from Android's base configuration, which requires `BPF_JIT_ALWAYS_ON` as a hardening measure. Adding atomics to the kernel's Arm JIT would remove most of both costs.
 
 ## Kernel configuration
 
@@ -84,4 +99,4 @@ Account login, store access and updates on ARMv7 are unverified and need the own
 
 ## Go or no-go
 
-Continue with Android 17 only as far as one bounded experiment: build `aosp_arm` with the loader checks removed and boot it on the QEMU ARMv7 guest. If the BPF programs load on 6.18 and system_server starts, the framework route is viable and the device kernel becomes the main risk. If they do not load, evaluate Android 15: its loader still accepts 32-bit kernels from 4.19 up to, but not including, 5.16.
+Go, for the next step only. The BPF programs load, so the first of two discriminating experiments passed. The second is to boot `aosp_arm` on the QEMU guest as far as system_server. If it starts, the framework route is viable and the device kernel becomes the main risk. If it does not, evaluate Android 15: its loader still accepts 32-bit kernels from 4.19 up to, but not including, 5.16.

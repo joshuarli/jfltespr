@@ -1,0 +1,79 @@
+Let the network BPF loader run on ARMv7 hardware
+
+Android 17 refuses 32-bit kernels and any program the kernel cannot JIT.
+Linux 6.18 on ARMv7 accepts every program in the standard objects and runs
+some of them interpreted; the bpf-virtual-armv7 task checks that. Two of the
+newer @funcs programs need JIT features ARMv7 lacks, so the standard objects
+are used. Other architectures keep every upstream check.
+
+--- a/packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp
++++ b/packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp
+@@ -116,6 +116,10 @@
+ static_assert(!minSupportedKernelVer, "NetBpfLoad must not assume min kver");
+ 
+ static unsigned int page_size = static_cast<unsigned int>(getpagesize());
++// jfltespr: ARMv7 hardware has no 64-bit mode, so the platform's 64-bit requirements cannot be met.
++// The 32-bit Arm JIT lacks atomics and function references; those programs run interpreted.
++static bool isArmv7() { return isArm() && isUserspace32bit() && isKernel32Bit(); }
++
+ static bool hasKtimeGetBootNs = true;  // required on 5.10+, tested down below for earlier kernels
+ 
+ struct codeSection {
+@@ -334,7 +338,7 @@
+     }
+     if (!isUser) ALOGD("prog %s id %d len jit:%d xlat:%d", progPinLoc, progId, jitLen, xlatLen);
+ 
+-    if (!jitLen && api_level_full >= NETBPFLOAD_25Q2_VER) {
++    if (!jitLen && api_level_full >= NETBPFLOAD_25Q2_VER && !isArmv7()) {
+         ALOGE("Kernel eBPF JIT failure for %s", progPinLoc);
+         return false;
+     }
+@@ -516,7 +520,7 @@
+ static bool loadAllObjects() {
+     // Enable on kernels that have the BPF CFI backports, see: b/488034908
+     // b/494690861: funcs may trigger Real-time Kernel Protection (RKP)
+-    bool funcs = isAtLeast26Q2 && isAtLeastKernelVersion(6, 6, 118);
++    bool funcs = isAtLeast26Q2 && isAtLeastKernelVersion(6, 6, 118) && !isArmv7();
+     if (funcs) {
+         if (!loadObject(BPFROOT "offload@funcs.o")) return false;
+         if (!loadObject(BPFROOT "test@funcs.o")) return false;
+@@ -802,18 +806,18 @@
+ 
+     // Technically already required by U, but only enforce on V+
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel64Bit
+-    if (isAtLeastV && isKernel32Bit() && isAtLeastKernelVersion(5, 16)) {
++    if (isAtLeastV && isKernel32Bit() && isAtLeastKernelVersion(5, 16) && !isArmv7()) {
+         ALOGE("Android V+ platform with 32 bit kernel version >= 5.16.0 is unsupported");
+         if (!isTV()) return 8;
+     }
+ 
+-    if (isKernel32Bit() && isAtLeast25Q2) {
++    if (isKernel32Bit() && isAtLeast25Q2 && !isArmv7()) {
+         ALOGE("Android 25Q2 requires 64 bit kernel.");
+         return 9;
+     }
+ 
+     // 6.6 is highest version supported by Android V, so this is effectively W+ (sdk=36+)
+-    if (isKernel32Bit() && isAtLeastKernelVersion(6, 7)) {
++    if (isKernel32Bit() && isAtLeastKernelVersion(6, 7) && !isArmv7()) {
+         ALOGE("Android platform with 32 bit kernel version >= 6.7.0 is unsupported");
+         return 10;
+     }
+@@ -880,7 +884,7 @@
+      * Note, however, that TV and Wear devices will continue to support 32-bit userspace
+      * on ARM64.
+      */
+-    if (isUserspace32bit() && isAtLeastKernelVersion(6, 2)) {
++    if (isUserspace32bit() && isAtLeastKernelVersion(6, 2) && !isArmv7()) {
+         // Stuff won't work reliably, but...
+         if (isArm() && (isTV() || isWear())) {
+             // exempt Arm TV or Wear devices (arm32 ABI is far less problematic than x86-32)
+@@ -905,7 +909,7 @@
+     // Since officially Android only supports LTS, 6.13+ really means 6.18+,
+     // and won't be supported before 2026, most likely Android 17 / 26Q2.
+     // 6.13+ (implying 26Q2+) requires 64-bit userspace.
+-    if (isUserspace32bit() && isAtLeastKernelVersion(6, 13)) {
++    if (isUserspace32bit() && isAtLeastKernelVersion(6, 13) && !isArmv7()) {
+         // due to previous check only reachable on Arm && (<=T kernel uprev || TV || Wear)
+         ALOGE("64-bit userspace required on 6.13+ kernels.");
+         return 14;

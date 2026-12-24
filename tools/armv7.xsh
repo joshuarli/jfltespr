@@ -5,32 +5,58 @@
 use host
 
 let root = host.repository()?
+let lock = host.lock(root)?
 let cache = host.cache()?
 
-## Builds the kernel and ABI probe, whose guest runs without any Android userspace.
-proc build_probe() -> Result[Path, Error] {
+enum Probe: Str { Kernel = "kernel", Bpf = "bpf", Userspace = "userspace" }
+
+## Builds the initramfs of one probe.
+proc build_probe(probe: Probe) -> Result[Path, Error] {
   let place = fp"{cache}/vm"
   place.mkdir()
+  let tree = "/work/grapheneos"
+  let command = match probe {
+    Kernel => ["/repo/tools/vm/build_probe.sh", "/repo/tests/armv7/probe_init.c"]
+    Bpf => [
+      "/repo/tools/vm/build_bpf_probe.sh",
+      tree,
+      f"{tree}/prebuilts/clang/host/linux-x86/{lock.android.clang}/bin",
+      "/repo/tests/armv7/bpf_load.c",
+    ]
+    Userspace => [
+      "/repo/tools/vm/build_userspace.sh",
+      "/work/out/virtual-armv7/target/product/generic",
+      "/repo/tests/armv7/mount_init.c",
+      "/repo/tests/armv7/userspace_probe.sh",
+    ]
+  }
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
-    binds: [host.Bind(source: root, path: "/repo"), host.Bind(source: place, path: "/work")],
+    binds: [host.Bind(source: root, path: "/repo"), host.Bind(source: cache, path: "/work")],
     environment: {PATH: "/usr/bin:/bin", TMPDIR: "/tmp"},
     cwd: "/work",
     network: false,
   )
-  let command = ["/bin/sh", "/repo/tools/vm/build_probe.sh", "/repo/tests/armv7/probe_init.c", "/work/probe.cpio.gz"]
-  host.logged(host.container_argv(box, command), fp"{cache}/logs/armv7-probe.log")
-  fp"{place}/probe.cpio.gz"
+  host.logged(
+    host.container_argv(box, ["/bin/sh", @command, f"/work/vm/{probe}.cpio.gz"]),
+    fp"{cache}/logs/armv7-probe-{probe}.log",
+  )
+  fp"{place}/{probe}.cpio.gz"
 }
 
-## Boots INITRAMFS, or with none given, builds and boots `tests/armv7/probe_init.c`.
-cli main(memory = 1024, seconds = 120, ...initramfs: List[Path]) {
+## Boots INITRAMFS, or with none given, builds and boots a probe: the kernel, Android's network BPF programs, or Android's linker, C library and shell.
+cli main(probe = "kernel", memory = 1024, seconds = 180, ...initramfs: List[Path]) {
+  guard let chosen = probe.require(Probe) else {
+    eprint f"unknown probe {probe}; one of kernel, bpf, userspace"
+    exit 2
+  }
+
   let runtime = p"/proc/self/exe".readlink()?
   let library = fp"{e"XSH_MODULE_PATH"?}"
   let place = fp"{cache}/vm"
   place.mkdir()
   let kernel = fp"{cache}/kernel/out-virt/arch/arm/boot/zImage"
-  let initrd = path.absolute(if initramfs.is_empty() { build_probe()? } else { initramfs[0] })?
+  let initrd = path.absolute(if initramfs.is_empty() { build_probe(chosen)? } else { initramfs[0] })?
   let box = host.Container(
     rootfs: fp"{cache}/vmfs",
     binds: [

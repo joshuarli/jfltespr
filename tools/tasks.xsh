@@ -67,6 +67,27 @@ let catalog = task_runner.Catalog(
       action: .Argv(tool("armv7", [])),
     ),
     task_runner.Step(
+      name: "build-armv7-userspace",
+      needs: ["images"],
+      resources: ["android-tree"],
+      effects: [.Write],
+      action: .Argv(tool("aosp", ["build", "virtual-armv7", "toybox", "sh", "linker", "libc", "libm", "libdl"])),
+    ),
+    task_runner.Step(
+      name: "userspace-virtual-armv7",
+      needs: ["build-armv7-userspace", "kernel-virtual-armv7"],
+      resources: ["armv7-guest"],
+      effects: [.Write],
+      action: .Argv(tool("armv7", ["--probe=userspace"])),
+    ),
+    task_runner.Step(
+      name: "bpf-virtual-armv7",
+      needs: ["boot-virtual-armv7"],
+      resources: ["armv7-guest"],
+      effects: [.Write],
+      action: .Argv(tool("armv7", ["--probe=bpf"])),
+    ),
+    task_runner.Step(
       name: "apk-fixture-1",
       needs: ["images"],
       resources: ["android-tree"],
@@ -89,6 +110,8 @@ let catalog = task_runner.Catalog(
     task_runner.Task(name: "build-virtual-x86_64", summary: "Build the unmodified GrapheneOS emulator product", targets: ["build-virtual-x86_64"]),
     task_runner.Task(name: "build-virtual-armv7", summary: "Build the 32-bit ARM Android product", targets: ["build-virtual-armv7"]),
     task_runner.Task(name: "boot-virtual-armv7", summary: "Boot the ARMv7 kernel under QEMU and run the kernel and binder probes", targets: ["boot-virtual-armv7"]),
+    task_runner.Task(name: "bpf-virtual-armv7", summary: "Load Android's network BPF programs on the ARMv7 kernel", targets: ["bpf-virtual-armv7"]),
+    task_runner.Task(name: "userspace-virtual-armv7", summary: "Build Android's ARMv7 linker, C library and shell and run them on the ARMv7 kernel", targets: ["userspace-virtual-armv7"]),
     task_runner.Task(name: "apk", summary: "Build both signed versions of the fixture app without Soong or Gradle", targets: ["apk-fixture-2"]),
   ],
 )

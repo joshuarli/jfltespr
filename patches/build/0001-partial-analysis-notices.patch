@@ -1,0 +1,19 @@
+Generate license notices under partial analysis
+
+Soong skips the notice rules when SOONG_PARTIAL_ANALYSIS is set, although
+modules in the requested closure need their output, so the image build stops
+on a missing libcore-NOTICES.txt. The rules only visit modules that partial
+analysis kept.
+
+diff --git a/build/soong/android/gen_notice.go b/build/soong/android/gen_notice.go
+index 9c20c52..c8e26ce 100644
+--- a/build/soong/android/gen_notice.go
++++ b/build/soong/android/gen_notice.go
+@@ -32,7 +32,6 @@ func init() {
+ // Register the gen_notice module type.
+ func RegisterGenNoticeBuildComponents(ctx RegistrationContext) {
+ 	ctx.RegisterParallelSingletonType("gen_notice_build_rules", GenNoticeBuildRulesFactory).
+-		SkipPartial().
+ 		AddToolDeps("textnotice", "htmlnotice", "xmlnotice")
+ 	ctx.RegisterModuleType("gen_notice", GenNoticeFactory)
+ }

@@ -44,7 +44,7 @@ proc build() {
   )
   let command = ["/bin/sh", "/repo/tools/kernel/build.sh", "/repo/kernel/virt-armv7.config"]
   host.logged(
-    host.budgeted(host.admits(), "jf-kernel", "6G", "90m", host.container_argv(box, command)),
+    host.budgeted(host.admits(), "jf-kernel", "3G", "90m", host.container_argv(box, command)),
     fp"{cache}/logs/kernel-virt.log",
   )
   let image = fp"{work}/out-virt/arch/arm/boot/zImage"
