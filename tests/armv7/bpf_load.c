@@ -77,7 +77,29 @@ static const char *name_of(const char *pin, unsigned index) {
     return index < BPF_DEF_CHAR_ARRAY_SIZE ? pin + index : "";
 }
 
-static int undefined;
+static int missing;
+
+// Reports each program that has versions for other kernels or releases but none for this one.
+static int uncovered(const struct bpf_prog_def *progs, size_t count, const char *label) {
+    int absent = 0;
+    for (size_t i = 0; i < count; i++) {
+        const char *name = name_of(progs[i].pin_location, progs[i].name_idx);
+        bool covered = false;
+        bool first = true;
+        for (size_t j = 0; j < count; j++) {
+            if (strcmp(name, name_of(progs[j].pin_location, progs[j].name_idx))) continue;
+            if (j < i) first = false;
+            if (at_this_api(progs[j].min_api_level_full, progs[j].max_api_level_full) &&
+                in_range(progs[j].min_kver, progs[j].max_kver))
+                covered = true;
+        }
+        if (first && !covered) {
+            printf("probe %s/%s NO VERSION FOR THIS KERNEL\n", label, name);
+            absent++;
+        }
+    }
+    return absent;
+}
 
 static struct bpf_object *open_object(const char *path, const char *only) {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
@@ -101,12 +123,13 @@ static struct bpf_object *open_object(const char *path, const char *only) {
         bpf_map__set_type(map, maps[i].type);
         bpf_map__set_map_flags(map, maps[i].map_flags);
     }
+    if (!only && !strstr(path, "@funcs")) missing += uncovered(progs, prog_bytes / sizeof(*progs), path);
     struct bpf_program *program;
     bpf_object__for_each_program(program, object) {
         const struct bpf_prog_def *def = definition(elf, bpf_program__name(program), progs, prog_bytes / sizeof(*progs));
         if (!def) {
             printf("probe-info %s has no Android definition\n", bpf_program__name(program));
-            undefined++;
+            missing++;
         }
         bool wanted = def && at_this_api(def->min_api_level_full, def->max_api_level_full) &&
                       in_range(def->min_kver, def->max_kver);
@@ -190,7 +213,7 @@ int main(void) {
         snprintf(path, sizeof(path), "/bpf/%s", entries[i]->d_name);
         bad += check_object(path, entries[i]->d_name);
     }
-    printf("probe-result %s failures=%d\n", bad == 0 && undefined == 0 && count > 2 ? "PASS" : "FAIL", bad + undefined);
+    printf("probe-result %s failures=%d\n", bad == 0 && missing == 0 && count > 2 ? "PASS" : "FAIL", bad + missing);
     sync();
     reboot(RB_POWER_OFF);
     return 1;

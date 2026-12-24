@@ -4,7 +4,9 @@ Android 17 refuses 32-bit kernels and any program the kernel cannot JIT.
 Linux 6.18 on ARMv7 accepts every program in the standard objects and runs
 some of them interpreted; the bpf-virtual-armv7 task checks that. Two of the
 newer @funcs programs need JIT features ARMv7 lacks, so the standard objects
-are used. Other architectures keep every upstream check.
+are used. Upstream leaves programs that only 6.12 and later kernels load out
+of those, traffic accounting among them, so they are put back. Other
+architectures keep every upstream check.
 
 --- a/packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp
 +++ b/packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp
@@ -77,3 +79,28 @@ are used. Other architectures keep every upstream check.
          // due to previous check only reachable on Arm && (<=T kernel uprev || TV || Wear)
          ALOGE("64-bit userspace required on 6.13+ kernels.");
          return 14;
+--- a/packages/modules/Connectivity/bpf/progs/include/bpf_helpers.h
++++ b/packages/modules/Connectivity/bpf/progs/include/bpf_helpers.h
+@@ -601,6 +601,7 @@ static long (*bpf_trace_printk)(const char* fmt, int fmt_size, ...) = (void*) BP
+ #else
+ // For normal version, we can strip programs that will ONLY ever be loaded by the @funcs version.
+ // A program is thus useful if either min_kv < 6.6.118 OR min_api < 26Q2.
++// jfltespr: ARMv7 loads the normal version on every kernel, so programs for the newest kernels stay.
+ #define PROG_USEFUL_MINKVER_4_9     1
+ #define PROG_USEFUL_MINKVER_4_14    1
+ #define PROG_USEFUL_MINKVER_4_19    1
+@@ -609,10 +610,10 @@ static long (*bpf_trace_printk)(const char* fmt, int fmt_size, ...) = (void*) BP
+ #define PROG_USEFUL_MINKVER_5_15    1
+ #define PROG_USEFUL_MINKVER_6_1     1
+ #define PROG_USEFUL_MINKVER_6_6     1
+-#define PROG_USEFUL_MINKVER_6_12    0
+-#define PROG_USEFUL_MINKVER_6_12_75 0
+-#define PROG_USEFUL_MINKVER_6_18    0
+-#define PROG_USEFUL_MINKVER_7_3     0
++#define PROG_USEFUL_MINKVER_6_12    1
++#define PROG_USEFUL_MINKVER_6_12_75 1
++#define PROG_USEFUL_MINKVER_6_18    1
++#define PROG_USEFUL_MINKVER_7_3     1
+ // MIN KVER is never INF
+ 
+ #if NETBPFLOAD_MINAPI_VER >= NETBPFLOAD_26Q2_VER
