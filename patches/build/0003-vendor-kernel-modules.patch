@@ -1,0 +1,58 @@
+Install kernel modules in the vendor partition
+
+Without Make, Soong places BOARD_VENDOR_KERNEL_MODULES only in a vendor_dlkm
+partition. The emulator has none and expects them in /vendor/lib/modules, as
+Make installs them. Its images were built without the modules, so the guest had
+no goldfish pipe and SurfaceFlinger could not start.
+
+diff --git a/build/soong/fsgen/filesystem_creator.go b/build/soong/fsgen/filesystem_creator.go
+index 3580248..e588140 100644
+--- a/build/soong/fsgen/filesystem_creator.go
++++ b/build/soong/fsgen/filesystem_creator.go
+@@ -1250,6 +1250,7 @@ func partitionSpecificFsProps(ctx android.EarlyModuleContext, partitions allGene
+ var (
+ 	partitionsWithKernelModules = []string{
+ 		"system_dlkm",
++		"vendor",
+ 		"vendor_dlkm",
+ 		"odm_dlkm",
+ 		"vendor_ramdisk",
+@@ -1546,6 +1547,7 @@ func (f *filesystemCreator) createPrebuiltKernelModules(ctx android.LoadHookCont
+ 	partitionVars := ctx.Config().ProductVariables().PartitionVarsForSoongMigrationOnlyDoNotUse
+ 	commonProps := &struct {
+ 		Name                       *string
++		Vendor                     *bool
+ 		System_dlkm_specific       *bool
+ 		Vendor_dlkm_specific       *bool
+ 		Odm_dlkm_specific          *bool
+@@ -1593,8 +1595,15 @@ func (f *filesystemCreator) createPrebuiltKernelModules(ctx android.LoadHookCont
+ 				props.Blocklist_file = proptools.StringPtr(blocklistFile)
+ 			}
+ 		}
+-	case "vendor_dlkm":
+-		commonProps.Vendor_dlkm_specific = proptools.BoolPtr(true)
++	case "vendor", "vendor_dlkm":
++		if partitionType == "vendor" {
++			if partitionVars.BuildingVendorDlkmImage || partitionVars.BoardKernelModulesZip != "" {
++				return
++			}
++			commonProps.Vendor = proptools.BoolPtr(true)
++		} else {
++			commonProps.Vendor_dlkm_specific = proptools.BoolPtr(true)
++		}
+ 		if partitionVars.DoNotStripVendorModules {
+ 			props.Strip_debug_symbols = proptools.BoolPtr(false)
+ 		}
+diff --git a/build/soong/kernel/prebuilt_kernel_modules.go b/build/soong/kernel/prebuilt_kernel_modules.go
+index bae10e6..faa78ca 100644
+--- a/build/soong/kernel/prebuilt_kernel_modules.go
++++ b/build/soong/kernel/prebuilt_kernel_modules.go
+@@ -309,7 +309,7 @@ func partition(ctx android.ModuleContext) string {
+ 		return "ota_recovery_dlkm"
+ 	} else if ctx.InstallInSystemDlkm() {
+ 		return "system_dlkm"
+-	} else if ctx.InstallInVendorDlkm() {
++	} else if ctx.InstallInVendorDlkm() || ctx.InstallInVendor() {
+ 		return "vendor_dlkm"
+ 	} else if ctx.InstallInOdmDlkm() {
+ 		return "odm_dlkm"

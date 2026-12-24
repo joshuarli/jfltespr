@@ -52,7 +52,7 @@ proc build(app: Path, version: Int, out: Path) -> Result[Built, Error] {
   let java = prebuilt("jdk/jdk21/linux-x86/bin/java")
   let jdk = prebuilt("jdk/jdk21/linux-x86/release")
   let platform = prebuilt(f"sdk/{PLATFORM}/public/android.jar")
-  let r8 = prebuilt("r8/r8.jar")
+  let dexer = prebuilt("jfltespr/d8")
   let aapt2 = prebuilt("sdk/tools/linux/bin/aapt2")
   let apksigner = prebuilt("sdk/tools/linux/lib/apksigner.jar")
   let aidl = prebuilt("sdk/tools/linux/bin/aidl")
@@ -191,11 +191,7 @@ proc build(app: Path, version: Int, out: Path) -> Result[Built, Error] {
     actions.Action(
       name: "d8",
       argv: [
-        see(java),
-        "-XX:+UseSerialGC",
-        "-cp",
-        see(r8),
-        "com.android.tools.r8.D8",
+        see(dexer),
         "--release",
         "--min-api",
         MIN_SDK,
@@ -208,8 +204,7 @@ proc build(app: Path, version: Int, out: Path) -> Result[Built, Error] {
       inputs: [
         classes,
         platform,
-        r8,
-        jdk,
+        dexer,
       ],
       outputs: [
         dex,

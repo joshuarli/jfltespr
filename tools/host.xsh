@@ -16,13 +16,15 @@ type Android = {
 
 type Kernel = {version: Str, url: Str, sha256: Str, signer: Str, build_timestamp: Str}
 
+type Archive = {url: Str, sha256: Str}
+
 ## One pinned container image: its Dockerfile and local tag.
 export type Image = {dockerfile: Str, tag: Str}
 
 type Images = {builder: Image, vm: Image}
 
 ## The pins in `sources.lock.json`.
-export type Lock = {schema: Int, android: Android, kernel: Kernel, images: Images, donors: Map[Donor]}
+export type Lock = {schema: Int, android: Android, kernel: Kernel, graalvm: Archive, images: Images, donors: Map[Donor]}
 
 ## The repository checkout that holds the running script, which sits directly under `tools/`.
 export proc repository() [fs, process, error] -> Result[Path, Error] {
@@ -38,6 +40,21 @@ export proc lock(root: Path) [fs, error] -> Result[Lock, Error] {
 export proc cache() [env, error] -> Result[Path, Error] {
   if let Ok(chosen) = e"JFLTESPR_CACHE" { return Ok(fp"{chosen}") }
   fp"{e"HOME"?}/.cache/jfltespr"
+}
+
+## Download the archive at URL, check its SHA-256, and unpack it without its top directory as DEST. Does nothing when DEST exists.
+export proc unpacked(url: Str, sha256: Str, dest: Path) [fs, process, error] -> Result[Unit, Error] {
+  return when dest.exists()
+  dest.parent().mkdir()
+  let archive = fp"{dest}.archive"
+  if ! archive.exists() { run curl --fail --location --proto =https --output $archive $url }
+  let digest = hash.sha256(archive)?.hex()
+  guard digest == sha256 else { fail f"{archive} has SHA-256 {digest}, not the locked one" }
+  let partial = fp"{dest}.partial"
+  run rm -rf -- $partial
+  partial.mkdir()
+  run tar -x -f $archive -C $partial --strip-components=1
+  run mv $partial $dest
 }
 
 ## One directory shared into a container, at PATH inside it.

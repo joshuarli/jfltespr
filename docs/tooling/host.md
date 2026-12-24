@@ -9,12 +9,16 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `images` | The two pinned container root filesystems |
 | `sync` | The Android tree at the locked tag, after checking the manifest signature and commit |
 | `build-virtual-x86_64`, `build-virtual-armv7` | Android images for the emulator and for 32-bit ARM |
+| `boot-virtual-x86_64` | The unmodified GrapheneOS emulator product booted headless at 2 GiB, with the checks below |
 | `boot-virtual-armv7` | The locked kernel built for QEMU's `virt` board, booted with the kernel and binder probe |
 | `bpf-virtual-armv7` | Android's network BPF programs loaded one by one on the ARMv7 guest |
 | `userspace-virtual-armv7` | Android's ARMv7 linker, C library and shell, built and run on the guest |
+| `native-tools` | Soong's D8 wrapper and Turbine compiled to native programs with the locked GraalVM |
 | `apk` | Versions 1 and 2 of the fixture app, built without Soong or Gradle and signed with AOSP's public test key |
 
 `sh bootstrap/buildlib-tasks tools/tasks.xsh tasks --json` lists tasks, and `plan TASK --json` shows the steps a task would run.
+
+After a build, `tools/graph.xsh` reads its Ninja graph and log: `query` finds outputs, `why` explains a rebuild, `cost` ranks actions by time, `artifact` shows how a file is made, and `failure` prints the failed action.
 
 ## Where things live
 
@@ -24,9 +28,24 @@ Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CAC
 
 Builds run in `bwrap` on the pinned root filesystem with a cleared environment. Only `sync` has network access. On a host with `agent-admit`, each heavy command runs in its own memory budget and waits for room.
 
-Soong normally analyzes every module in the tree. For the emulator product that took 188 s, a 17 GiB budget and a list of hidden modules, and produced 177,488 actions. `SOONG_PARTIAL_ANALYSIS` limits it to requested modules, but the request must include `droid`, which stands for the product's packages. Without it Soong reports no error and leaves most packages out of the images. An earlier version of this page reported 44 s and less than 8 GiB for 24,034 actions; that graph had the fault and was not a usable build of the product. With `droid`, analysis took about 45 s, was killed at 8 GiB, passed with 11 GiB, and produced 135,935 actions. These are single runs on a busy host, and no complete image has been built from that graph yet. One upstream gap needed a fix, in `patches/build`.
+Soong normally analyzes every module in the tree. For the emulator product that took 188 s and a 17 GiB budget, and produced 177,488 actions. `SOONG_PARTIAL_ANALYSIS` limits it to requested modules: about 45 s, 11 GiB and 135,935 actions. The request must include `droid`, which stands for the product's packages. Without it Soong reports no error and leaves most packages out of the images. The times are single runs on a busy host.
 
-The classic Ninja executor is selected because Siso, the tree's default, holds 4.3 GB for this product and does not leave room for compilers in an 8 GiB budget.
+The complete product builds and boots from that graph with eight jobs in 11 GiB. It was killed at 8 GiB. After a change to Soong itself, a rebuild took under three minutes.
+
+The classic Ninja executor is selected because Siso, the tree's default, holds 4.3 GB for this product and leaves little room for compilers.
+
+## The emulator
+
+`tools/emulator.xsh` packs a Soong build into the files the emulator reads, because only Make has rules for that, and boots it under KVM in a container with no network. It checks the launcher, Settings, key input, enforcing SELinux, guest networking, install, update, refused downgrade, uninstall and reinstall of the fixture app, the app's sandbox, and repeated cold boots. `--memory` and `--boots` change the defaults. Logs, a screenshot and the guest's records go to `emulator/results` in the cache.
+
+Four settings are there for a reason:
+
+- The emulator raises any smaller size to 4 GiB of RAM, so a 2 GiB guest is limited with the kernel's `mem=` option. The check reads the size back from the guest.
+- Asynchronous buffer swaps are off. With them on, the emulator's `goldfish_sync` driver sometimes left a lock held during boot and hung the guest: 2 of 29 boots. With them off, 12 of 12 passed.
+- Loopback in the container gets a second address, because the C library refuses to resolve `127.0.0.1` when it is the only one. The simulated modem needs it, and mobile data is the guest's network.
+- Simulated Wi-Fi finds no networks. The guest kernel rejects the emulator's frames.
+
+The UWB service restarts in a loop because the emulator has no UWB device.
 
 ## Patches
 

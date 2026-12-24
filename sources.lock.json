@@ -18,6 +18,10 @@
     "signer": "647F28654894E3BD457199BE38DBBDC86092693E",
     "build_timestamp": "@1797984000"
   },
+  "graalvm": {
+    "url": "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz",
+    "sha256": "d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0"
+  },
   "images": {
     "builder": {
       "dockerfile": "tools/builder/Dockerfile",

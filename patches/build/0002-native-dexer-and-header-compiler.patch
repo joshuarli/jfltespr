@@ -1,0 +1,215 @@
+diff --git a/build/soong/java/base.go b/build/soong/java/base.go
+index 01024d4..c6def15 100644
+--- a/build/soong/java/base.go
++++ b/build/soong/java/base.go
+@@ -3418,7 +3418,7 @@ func (j *Module) collectDeps(ctx android.ModuleContext) deps {
+ 					panic("Found two system module dependencies")
+ 				}
+ 				if sm, ok := android.OtherModuleProvider(ctx, module, SystemModulesProvider); ok {
+-					deps.systemModules = &systemModules{sm.OutputDir, sm.OutputDirDeps}
++					deps.systemModules = &systemModules{sm.OutputDir, sm.OutputDirDeps, sm.HeaderJars}
+ 				} else {
+ 					ctx.PropertyErrorf("system modules dependency %q does not provide SystemModulesProvider",
+ 						ctx.OtherModuleName(module))
+diff --git a/build/soong/java/builder.go b/build/soong/java/builder.go
+index 678650b..01416fb 100644
+--- a/build/soong/java/builder.go
++++ b/build/soong/java/builder.go
+@@ -291,6 +291,26 @@ var (
+ 		},
+ 		"javacFlags", "turbineFlags", "outputFlags", "javaVersion", "outputs", "rbeOutputs")
+ 
++	// Annotation processors are loaded at run time, so only header compilation can be native.
++	nativeTurbine = pctx.AndroidStaticRule("nativeTurbine",
++		blueprint.RuleParams{
++			Command: `${config.NativeTurbineCmd} $outputFlags ` +
++				`--sources @$out.rsp ` +
++				`--javacopts ${config.CommonJdkFlags} ` +
++				`$javacFlags -source $javaVersion -target $javaVersion -- $turbineFlags && ` +
++				`(for o in $outputs; do if cmp -s $${o}.tmp $${o} ; then rm $${o}.tmp ; else mv $${o}.tmp $${o} ; fi; done )`,
++			CommandDeps: []string{"${config.NativeTurbineCmd}"},
++			CommandDepsTools: []blueprint.HostTool{
++				android.Cmp,
++				android.Rm,
++				android.Mv,
++			},
++			Rspfile:        "$out.rsp",
++			RspfileContent: "$in_newline",
++			Restat:         true,
++		},
++		"javacFlags", "turbineFlags", "outputFlags", "javaVersion", "outputs")
++
+ 	jar = pctx.AndroidStaticRule("jar",
+ 		blueprint.RuleParams{
+ 			Command:        `${config.SoongZipCmd} -jar -o $out @$out.rsp`,
+@@ -627,7 +647,7 @@ func emitXrefRule(ctx android.ModuleContext, xrefFile android.WritablePath, idx
+ 		})
+ }
+ 
+-func turbineFlags(ctx android.ModuleContext, flags javaBuilderFlags, dir string, srcJars android.Paths) (string, android.Paths) {
++func turbineFlags(ctx android.ModuleContext, flags javaBuilderFlags, dir string, srcJars android.Paths, native bool) (string, android.Paths) {
+ 	var implicits android.Paths
+ 
+ 	classpath := flags.classpath
+@@ -643,7 +663,12 @@ func turbineFlags(ctx android.ModuleContext, flags javaBuilderFlags, dir string,
+ 	}
+ 
+ 	var bootClasspathFlags string
+-	if flags.javaVersion.usesJavaModules() {
++	if native && flags.javaVersion.usesJavaModules() && flags.systemModules != nil {
++		// A native executable cannot read a module image, so it gets the jars the image was made from.
++		implicits = append(implicits, flags.systemModules.headerJars...)
++		bootClasspathFlags = flags.systemModules.FormTurbineHeaderJars()
++		classpath = append(flags.java9Classpath, classpath...)
++	} else if flags.javaVersion.usesJavaModules() {
+ 		var systemModuleDeps android.Paths
+ 		bootClasspathFlags, systemModuleDeps = flags.systemModules.FormTurbineSystemModulesPath(ctx.Device())
+ 		implicits = append(implicits, systemModuleDeps...)
+@@ -679,12 +704,17 @@ func turbineFlags(ctx android.ModuleContext, flags javaBuilderFlags, dir string,
+ func TransformJavaToHeaderClasses(ctx android.ModuleContext, outputFile android.WritablePath,
+ 	srcFiles, srcJars android.Paths, flags javaBuilderFlags, deps android.Paths) {
+ 
+-	turbineFlags, implicits := turbineFlags(ctx, flags, "turbine", srcJars)
++	rule := nativeTurbine
++	native := ctx.Device() || flags.systemModules != nil
++	if !native {
++		rule = turbine
++	}
++	turbineFlags, implicits := turbineFlags(ctx, flags, "turbine", srcJars, native)
+ 
+ 	implicits = append(implicits, deps...)
+ 
+ 	ctx.Build(pctx, android.BuildParams{
+-		Rule:        turbine,
++		Rule:        rule,
+ 		Description: "turbine",
+ 		Output:      outputFile,
+ 		Inputs:      srcFiles,
+@@ -703,7 +733,7 @@ func TransformJavaToHeaderClasses(ctx android.ModuleContext, outputFile android.
+ func TurbineApt(ctx android.ModuleContext, outputSrcJar, outputResJar android.WritablePath,
+ 	srcFiles, srcJars android.Paths, flags javaBuilderFlags) {
+ 
+-	turbineFlags, implicits := turbineFlags(ctx, flags, "turbine-apt", srcJars)
++	turbineFlags, implicits := turbineFlags(ctx, flags, "turbine-apt", srcJars, false)
+ 
+ 	implicits = append(implicits, flags.processorPath...)
+ 	turbineFlags += " " + flags.processorPath.FormTurbineClassPath("--processorpath ")
+@@ -1337,8 +1367,9 @@ func (x *classpath) Strings() []string {
+ }
+ 
+ type systemModules struct {
+-	dir  android.Path
+-	deps android.Paths
++	dir        android.Path
++	deps       android.Paths
++	headerJars android.Paths
+ }
+ 
+ // Returns a --system argument in the form javac expects with -source 1.9 and the list of files to
+@@ -1354,6 +1385,12 @@ func (x *systemModules) FormJavaSystemModulesPath(forceEmpty bool) (string, andr
+ 	}
+ }
+ 
++// Returns a --bootclasspath argument that names the jars the module image was made from.
++func (x *systemModules) FormTurbineHeaderJars() string {
++	jars := classpath(x.headerJars)
++	return jars.FormTurbineClassPath("--bootclasspath ")
++}
++
+ // Returns a --system argument in the form turbine expects with -source 1.9 and the list of files to
+ // depend on.  If forceEmpty is true, returns --bootclasspath "" if the list is empty to ensure turbine
+ // does not fall back to the default bootclasspath.
+diff --git a/build/soong/java/config/config.go b/build/soong/java/config/config.go
+index 84a86e9..fbe4290 100644
+--- a/build/soong/java/config/config.go
++++ b/build/soong/java/config/config.go
+@@ -122,6 +122,12 @@ func init() {
+ 		"-JDcom.android.tools.r8.emitPermittedSubclassesAnnotationsInDex",
+ 	}, dexerJavaVmFlagsList...), " "))
+ 
++	pctx.StaticVariable("NativeD8Flags", strings.Join([]string{
++		"-Xmx4096M",
++		"-Dcom.android.tools.r8.emitRecordAnnotationsInDex",
++		"-Dcom.android.tools.r8.emitPermittedSubclassesAnnotationsInDex",
++	}, " "))
++
+ 	pctx.VariableFunc("R8Flags", func(ctx android.PackageVarContext) string {
+ 		r8flags := []string{
+ 			"-JXmx4096M",
+@@ -204,6 +210,8 @@ func init() {
+ 	pctx.HostBinToolVariable("SplitZipCmd", "split_zips")
+ 	pctx.HostBinToolVariable("D8Cmd", "d8")
+ 	pctx.HostBinToolVariable("R8Cmd", "r8")
++	pctx.SourcePathVariable("NativeD8Cmd", "prebuilts/jfltespr/d8")
++	pctx.SourcePathVariable("NativeTurbineCmd", "prebuilts/jfltespr/turbine")
+ 	pctx.HostBinToolVariable("ExtractR8RulesCmd", "extract-r8-rules")
+ 	pctx.HostBinToolVariable("ResourceShrinkerCmd", "resourceshrinker")
+ 	pctx.HostBinToolVariable("TraceReferencesCmd", "tracereferences")
+diff --git a/build/soong/java/dex.go b/build/soong/java/dex.go
+index 2513e4c..5ff6ed9 100644
+--- a/build/soong/java/dex.go
++++ b/build/soong/java/dex.go
+@@ -408,27 +408,19 @@ var d8 = pctx.AndroidStaticRule("d8",
+ 	blueprint.RuleParams{
+ 		Pool: android.HighMemPool,
+ 		Command: `rm -rf "$outDir" && mkdir -p "$outDir" && ` +
+-			`PATH=${config.JavaToolchain}:$$PATH ` +
+-			`${config.JvmToolEnv} ${config.D8Cmd} ${config.D8Flags} $d8Flags --output $outDir --no-dex-input-jar $in && ` +
++			`${config.NativeD8Cmd} ${config.NativeD8Flags} $d8Flags --output $outDir --no-dex-input-jar $in && ` +
+ 			`${config.SoongZipCmd} $zipFlags -o $outDir/classes.dex.jar -C $outDir -f "$outDir/classes*.dex" && ` +
+ 			`${config.MergeZipsCmd} -D -stripFile "**/*.class" $mergeZipsFlags $out $outDir/classes.dex.jar $in && ` +
+ 			`rm -f "$outDir"/classes*.dex "$outDir/classes.dex.jar"`,
+ 		CommandDeps: []string{
+-			"${config.D8Cmd}",
+-			"${config.D8Jar}",
++			"${config.NativeD8Cmd}",
+ 			"${config.SoongZipCmd}",
+ 			"${config.MergeZipsCmd}",
+ 		},
+ 		CommandDepsTools: []blueprint.HostTool{
+ 			android.Rm,
+ 			android.Mkdir,
+-			android.Basename,
+-			android.Dirname,
+-			android.Expr,
+-			config.JavaCmdTool,
+ 		},
+-		Remote:         blueprint.RemoteEnabled,
+-		RemotePlatform: blueprint.RemotePlatformJava16,
+ 	}, "outDir", "d8Flags", "zipFlags", "mergeZipsFlags")
+ 
+ // Include all of the args for d8r8, so that we can generate the partialcompileclean target's build using the same list.
+@@ -1049,6 +1041,7 @@ func (d *dexer) compileDex(ctx android.ModuleContext, dexParams *compileDexParam
+ 		// D8 is the selected rule
+ 		default:
+ 			rule = d8
++			args["d8Flags"] = strings.ReplaceAll(args["d8Flags"], "-JD", "-D")
+ 		}
+ 	}
+ 	if artProfileOutputPath != nil {
+diff --git a/build/soong/java/droiddoc.go b/build/soong/java/droiddoc.go
+index 47e08b4..489fbb4 100644
+--- a/build/soong/java/droiddoc.go
++++ b/build/soong/java/droiddoc.go
+@@ -427,7 +427,7 @@ func (j *Javadoc) collectDeps(ctx android.ModuleContext) deps {
+ 				panic("Found two system module dependencies")
+ 			}
+ 			if sm, ok := android.OtherModuleProvider(ctx, module, SystemModulesProvider); ok {
+-				deps.systemModules = &systemModules{sm.OutputDir, sm.OutputDirDeps}
++				deps.systemModules = &systemModules{sm.OutputDir, sm.OutputDirDeps, sm.HeaderJars}
+ 			} else {
+ 				ctx.PropertyErrorf("boot classpath dependency %q does not provide SystemModulesProvider",
+ 					ctx.OtherModuleName(module))
+diff --git a/build/soong/java/java.go b/build/soong/java/java.go
+index ae20a5b..63f3f65 100644
+--- a/build/soong/java/java.go
++++ b/build/soong/java/java.go
+@@ -3070,7 +3070,7 @@ func (al *ApiLibrary) GenerateAndroidBuildActions(ctx android.ModuleContext) {
+ 		case systemModulesTag:
+ 			if sm, ok := android.OtherModuleProvider(ctx, dep, SystemModulesProvider); ok {
+ 				systemModulesPaths = append(systemModulesPaths, sm.HeaderJars...)
+-				systemModulesInfo = &systemModules{sm.OutputDir, sm.OutputDirDeps}
++				systemModulesInfo = &systemModules{sm.OutputDir, sm.OutputDirDeps, sm.HeaderJars}
+ 			}
+ 		case java9LibTag:
+ 			if provider, ok := android.OtherModuleProvider(ctx, dep, JavaInfoProvider); ok {

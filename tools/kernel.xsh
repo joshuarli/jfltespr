@@ -8,23 +8,8 @@ let cache = host.cache()?
 let work = fp"{cache}/kernel"
 let name = f"linux-{lock.kernel.version}"
 
-proc fetch() {
-  let source = fp"{work}/{name}"
-  return when source.exists()
-  work.mkdir()
-  let archive_path = fp"{work}/{name}.tar.xz"
-  if ! archive_path.exists() { run curl --fail --location --proto =https --output $archive_path ${lock.kernel.url} }
-  let digest = hash.sha256(archive_path)?.hex()
-  guard digest == lock.kernel.sha256 else { fail f"{archive_path} has SHA-256 {digest}, not the locked one" }
-  let partial = fp"{work}/{name}.partial"
-  run rm -rf -- $partial
-  partial.mkdir()
-  run tar -x -f $archive_path -C $partial --strip-components=1
-  run mv $partial $source
-}
-
 proc build() {
-  fetch()
+  host.unpacked(lock.kernel.url, lock.kernel.sha256, fp"{work}/{name}")
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
     binds: [host.Bind(source: work, path: "/work"), host.Bind(source: root, path: "/repo")],

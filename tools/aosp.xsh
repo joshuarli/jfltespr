@@ -4,9 +4,13 @@ use host
 
 enum Target: Str { VirtualX86 = "virtual-x86_64", VirtualArm = "virtual-armv7" }
 
-## The heap limit keeps Go tools from growing past the leaf, which would kill everything in it.
-const MEMORY = "8G"
-const GO_LIMIT = "6500MiB"
+## The heap limit keeps Go tools from growing past the leaf, which would kill everything in it. Soong writes it into the analysis command, so a run with another limit analyzes again.
+const GO_LIMIT = "9500MiB"
+
+## Analyzing the product was killed at 8 GiB, and so was compiling it with eight jobs.
+const MEMORY = "11G"
+## A rule in `hardware/ril` runs this tool without declaring it, so analysis has to be told.
+const UNDECLARED = "protoc-gen-nanopb"
 const JOBS = 8
 const USAGE = "usage: aosp.xsh sync | build TARGET [MODULE...]"
 
@@ -19,6 +23,15 @@ pure product(target: Target) -> Str {
   match target {
     VirtualX86 => "sdk_phone64_x86_64"
     VirtualArm => "aosp_arm"
+  }
+}
+
+## The whole device, and for the emulator product the host tools that pack and drive its images.
+pure defaults(target: Target) -> List[Str] {
+  let device = f"{product(target)}_generated_device"
+  match target {
+    VirtualX86 => [device, "adb", "sgdisk"]
+    VirtualArm => [device]
   }
 }
 
@@ -128,7 +141,8 @@ proc apply_patches(target: Target) {
   }
 }
 
-## Build MODULES. Soong analyzes only them and what they need: the graph for the whole tree takes 17 GiB to analyze, one product's takes less than 8.
+## Build MODULES. Soong analyzes the product's packages, MODULES and what those need.
+## `droid` stands for the product's packages. Without it Soong leaves every package that nothing else names out of the images, and reports no error.
 proc soong(target: Target, modules: List[Str]) {
   let out = fp"{cache}/out/{target}"
   out.mkdir()
@@ -142,7 +156,7 @@ proc soong(target: Target, modules: List[Str]) {
     NINJA_HIGHMEM_NUM_JOBS: "1",
     SOONG_INCREMENTAL_ANALYSIS: "false",
     SOONG_NINJA: "ninja",
-    SOONG_PARTIAL_ANALYSIS: modules.join(","),
+    SOONG_PARTIAL_ANALYSIS: ["droid", UNDECLARED, @modules].join(","),
   }
   let box = container(false, environment, [host.Bind(source: out, path: "/work/grapheneos/out")])?
   let command = [
@@ -181,7 +195,7 @@ if args[0] == "build" and args.len() > 1 {
     exit 2
   }
 
-  build(target, if args.len() > 2 { args[2..] } else { [f"{product(target)}_generated_device"] })
+  build(target, if args.len() > 2 { args[2..] } else { defaults(target) })
   exit 0
 }
 
