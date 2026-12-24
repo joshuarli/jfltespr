@@ -59,6 +59,7 @@ android.power_off(device, first)
 for number in range(2, boots + 1) {
   let from = time.monotonic()?
   let guest = start(false, fp"{place}/boot-{number}.log")?
+  defer guest.cancel()
   if android.booted(device, f"cold boot {number}", from, seconds, machine)? {
     android.check_launch(device, f"launch after boot {number}", 2, number)
   }

@@ -19,7 +19,7 @@ public final class IsolatedService extends Service {
             try (FileInputStream in = new FileInputStream(path)) {
                 return "read " + in.read();
             } catch (IOException e) {
-                return "denied";
+                return e.getMessage();
             }
         }
     };
