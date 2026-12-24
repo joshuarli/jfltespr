@@ -16,9 +16,11 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `native-tools` | Soong's D8 wrapper and Turbine compiled to native programs with the locked GraalVM |
 | `apk` | Versions 1 and 2 of the fixture app, built without Soong or Gradle and signed with AOSP's public test key |
 
+Run `make sync` once before any task that reads the Android tree. The other tasks do not run it, because it fetches from the network every time.
+
 `sh bootstrap/buildlib-tasks tools/tasks.xsh tasks --json` lists tasks, and `plan TASK --json` shows the steps a task would run.
 
-After a build, `tools/graph.xsh` reads its Ninja graph and log: `query` finds outputs, `why` explains a rebuild, `cost` ranks actions by time, `artifact` shows how a file is made, and `failure` prints the failed action.
+After a build, `tools/graph.xsh` reads its Ninja graph and log: `query` finds outputs, `why` explains a rebuild, `cost` ranks actions by time, `artifact` prints a file's SHA-256, and `failure` prints the failed action.
 
 ## Where things live
 
@@ -26,7 +28,7 @@ Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CAC
 
 ## Isolation and memory
 
-Builds run in `bwrap` on the pinned root filesystem with a cleared environment. Only `sync` has network access. On a host with `agent-admit`, each heavy command runs in its own memory budget and waits for room.
+Builds run in `bwrap` on the pinned root filesystem with a cleared environment. Among the build containers only `sync` has network access; the kernel source and GraalVM are fetched on the host and checked against the lock first. The repository is mounted read-only, except for `apk`, which may write its output there. On a host with `agent-admit`, each heavy command runs in its own memory budget and waits for room.
 
 Soong normally analyzes every module in the tree. For the emulator product that took 188 s and a 17 GiB budget, and produced 177,488 actions. `SOONG_PARTIAL_ANALYSIS` limits it to requested modules: about 45 s, 11 GiB and 135,935 actions. The request must include `droid`, which stands for the product's packages. Without it Soong reports no error and leaves most packages out of the images. The times are single runs on a busy host.
 

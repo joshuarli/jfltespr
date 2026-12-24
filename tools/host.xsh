@@ -47,9 +47,17 @@ export proc unpacked(url: Str, sha256: Str, dest: Path) [fs, process, error] -> 
   return when dest.exists()
   dest.parent().mkdir()
   let archive = fp"{dest}.archive"
-  if ! archive.exists() { run curl --fail --location --proto =https --output $archive $url }
+  if ! archive.exists() {
+    let download = fp"{dest}.download"
+    run curl --fail --location --proto =https --output $download $url
+    run mv $download $archive
+  }
+
   let digest = hash.sha256(archive)?.hex()
-  guard digest == sha256 else { fail f"{archive} has SHA-256 {digest}, not the locked one" }
+  guard digest == sha256 else {
+    archive.remove()
+    fail f"{url} has SHA-256 {digest}, not the locked one"
+  }
   let partial = fp"{dest}.partial"
   run rm -rf -- $partial
   partial.mkdir()
@@ -58,7 +66,7 @@ export proc unpacked(url: Str, sha256: Str, dest: Path) [fs, process, error] -> 
 }
 
 ## One directory shared into a container, at PATH inside it.
-export type Bind = {source: Path, path: Str}
+export type Bind = {source: Path, path: Str, writable: Bool}
 
 ## A container built from one of the pinned images: its root filesystem, what is shared into it, its environment, its working directory, and whether it can reach the network.
 export type Container = {rootfs: Path, binds: List[Bind], environment: Map[Str], cwd: Str, network: Bool}
@@ -84,7 +92,7 @@ export pure container_argv(container: Container, command: List[Str]) -> List[Str
     "--clearenv",
   ]
   argv += if container.network { ["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"] } else { ["--unshare-net"] }
-  for bind in container.binds { argv += ["--bind", bind.source.display(), bind.path] }
+  for bind in container.binds { argv += [if bind.writable { "--bind" } else { "--ro-bind" }, bind.source.display(), bind.path] }
   for {key, value} in container.environment { argv += ["--setenv", key, value] }
   argv += ["--chdir", container.cwd, "--"]
   argv + command

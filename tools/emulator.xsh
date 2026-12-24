@@ -16,12 +16,12 @@ cli main(memory = 2048, cores = 4, boots = 3, seconds = 300) {
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
     binds: [
-      host.Bind(source: cache, path: "/work"),
-      host.Bind(source: fp"{cache}/tmp", path: "/tmp"),
-      host.Bind(source: place, path: "/run"),
-      host.Bind(source: root, path: "/srv"),
-      host.Bind(source: runtime.parent(), path: "/opt"),
-      host.Bind(source: library, path: "/mnt"),
+      host.Bind(source: cache, path: "/work", writable: true),
+      host.Bind(source: fp"{cache}/tmp", path: "/tmp", writable: true),
+      host.Bind(source: place, path: "/run", writable: true),
+      host.Bind(source: root, path: "/srv", writable: false),
+      host.Bind(source: runtime.parent(), path: "/opt", writable: false),
+      host.Bind(source: library, path: "/mnt", writable: false),
     ],
     environment: {
       PATH: f"{prebuilt}:{out}/host/linux-x86/bin:/usr/sbin:/usr/bin:/sbin:/bin",

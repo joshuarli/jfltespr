@@ -25,7 +25,7 @@ proc build() {
   host.unpacked(lock.graalvm.url, lock.graalvm.sha256, fp"{cache}/graalvm")
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
-    binds: [host.Bind(source: cache, path: "/work"), host.Bind(source: root, path: "/repo")],
+    binds: [host.Bind(source: cache, path: "/work", writable: true), host.Bind(source: root, path: "/repo", writable: false)],
     environment: {PATH: "/usr/bin:/bin", HOME: "/tmp", LANG: "C.UTF-8", TMPDIR: "/work/tmp"},
     cwd: "/work",
     network: false,

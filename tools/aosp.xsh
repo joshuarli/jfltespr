@@ -47,7 +47,7 @@ proc container(network: Bool, environment: Map[Str], extra: List[host.Bind]) -> 
   for {key, value} in environment { values[key] = value }
   host.Container(
     rootfs: fp"{cache}/rootfs",
-    binds: [host.Bind(source: cache, path: "/work"), host.Bind(source: fp"{cache}/tmp", path: "/tmp"), @extra],
+    binds: [host.Bind(source: cache, path: "/work", writable: true), host.Bind(source: fp"{cache}/tmp", path: "/tmp", writable: true), @extra],
     environment: values,
     cwd: "/work/grapheneos",
     network:,
@@ -158,7 +158,7 @@ proc soong(target: Target, modules: List[Str]) {
     SOONG_NINJA: "ninja",
     SOONG_PARTIAL_ANALYSIS: ["droid", UNDECLARED, @modules].join(","),
   }
-  let box = container(false, environment, [host.Bind(source: out, path: "/work/grapheneos/out")])?
+  let box = container(false, environment, [host.Bind(source: out, path: "/work/grapheneos/out", writable: true)])?
   let command = [
     "build/soong/soong_ui.bash",
     "--make-mode",

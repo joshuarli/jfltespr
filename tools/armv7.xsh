@@ -32,7 +32,7 @@ proc build_probe(probe: Probe) -> Result[Path, Error] {
   }
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
-    binds: [host.Bind(source: root, path: "/repo"), host.Bind(source: cache, path: "/work")],
+    binds: [host.Bind(source: root, path: "/repo", writable: false), host.Bind(source: cache, path: "/work", writable: true)],
     environment: {PATH: "/usr/bin:/bin", TMPDIR: "/tmp"},
     cwd: "/work",
     network: false,
@@ -60,12 +60,12 @@ cli main(probe = "kernel", memory = 1024, seconds = 180, ...initramfs: List[Path
   let box = host.Container(
     rootfs: fp"{cache}/vmfs",
     binds: [
-      host.Bind(source: place, path: "/run"),
-      host.Bind(source: root, path: "/srv"),
-      host.Bind(source: runtime.parent(), path: "/opt"),
-      host.Bind(source: library, path: "/mnt"),
-      host.Bind(source: kernel.parent(), path: "/media"),
-      host.Bind(source: initrd.parent(), path: "/home"),
+      host.Bind(source: place, path: "/run", writable: true),
+      host.Bind(source: root, path: "/srv", writable: false),
+      host.Bind(source: runtime.parent(), path: "/opt", writable: false),
+      host.Bind(source: library, path: "/mnt", writable: false),
+      host.Bind(source: kernel.parent(), path: "/media", writable: false),
+      host.Bind(source: initrd.parent(), path: "/home", writable: false),
     ],
     environment: {PATH: "/usr/bin:/bin", HOME: "/tmp", XSH_MODULE_PATH: "/mnt"},
     cwd: "/run",

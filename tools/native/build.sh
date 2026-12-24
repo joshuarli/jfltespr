@@ -12,6 +12,9 @@ turbine=$tree/prebuilts/build-tools/common/framework/turbine.jar
 dexer=com.android.tools.r8wrappers.D8Wrapper
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 compile() {
     name=$1

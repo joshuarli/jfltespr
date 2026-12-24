@@ -27,8 +27,8 @@ proc ninja(target: Target, arguments: List[Str]) -> Result[Str, Error] {
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
     binds: [
-      host.Bind(source: cache, path: "/work"),
-      host.Bind(source: fp"{cache}/out/{target}", path: "/work/grapheneos/out"),
+      host.Bind(source: cache, path: "/work", writable: true),
+      host.Bind(source: fp"{cache}/out/{target}", path: "/work/grapheneos/out", writable: true),
     ],
     environment: {PATH: "/usr/bin:/bin"},
     cwd: "/work/grapheneos",

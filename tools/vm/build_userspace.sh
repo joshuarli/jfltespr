@@ -8,6 +8,9 @@ script=$3
 out=$4
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 root=$work/root
 mkdir -p "$root/dev" "$root/proc" "$root/sys" "$root/tmp" "$root/system/bin" "$root/system/lib" "$root/linkerconfig"
 cp "$product/system/bin/bootstrap/linker" "$product/system/bin/sh" "$product/system/bin/toybox" "$root/system/bin/"
@@ -18,5 +21,7 @@ for applet in cat chmod cut dd grep id ls mkdir mount sha256sum sync touch uname
 cp "$script" "$root/probe.sh"
 arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=neon -O2 -Wall -Wextra -Werror -static -o "$root/init" "$init"
 cd "$root"
-find . -print | LC_ALL=C sort | cpio -o -H newc --quiet --reproducible > "$work/cpio"
+find . -print > "$work/files"
+LC_ALL=C sort -o "$work/files" "$work/files"
+cpio -o -H newc --quiet --reproducible < "$work/files" > "$work/cpio"
 gzip -n < "$work/cpio" > "$out"

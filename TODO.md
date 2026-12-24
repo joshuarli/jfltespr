@@ -8,4 +8,4 @@ Evidence so far is host and virtual only. Physical work waits for the phone and 
 - **T1, T2:** compare Siso with Ninja, and check native D8 and Turbine against the JVM versions on every action of a real build. Three D8 inputs and one Turbine action matched byte for byte so far.
 - **F1:** reproduce the Lineage 18.1 build. It needs vendor blobs from an L720 firmware image.
 - **Lock:** record the emulator version and Play package digests in `sources.lock.json`.
-- **Kernel, deferred:** add atomic operations to the 32-bit Arm BPF JIT, so traffic accounting is not interpreted. Start only after ART, system_server and package installation work on ARMv7. Until then the interpreter is a test-only departure from Android's `BPF_JIT_ALWAYS_ON` hardening.
+- **Kernel, deferred:** add atomic operations to the 32-bit Arm BPF JIT, so traffic accounting is not interpreted. Start only after ART, system_server and package installation work on ARMv7. Until then every ARMv7 build here accepts interpreted programs, which is a departure from Android's `BPF_JIT_ALWAYS_ON` hardening.

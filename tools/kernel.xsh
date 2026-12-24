@@ -12,7 +12,7 @@ proc build() {
   host.unpacked(lock.kernel.url, lock.kernel.sha256, fp"{work}/{name}")
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
-    binds: [host.Bind(source: work, path: "/work"), host.Bind(source: root, path: "/repo")],
+    binds: [host.Bind(source: work, path: "/work", writable: true), host.Bind(source: root, path: "/repo", writable: false)],
     environment: {
       PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
       HOME: "/tmp",

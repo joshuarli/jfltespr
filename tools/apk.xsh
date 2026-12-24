@@ -19,7 +19,7 @@ let tree = fp"{cache}/grapheneos"
 
 let box = host.Container(
   rootfs: fp"{cache}/rootfs",
-  binds: [host.Bind(source: cache, path: "/work"), host.Bind(source: root, path: "/repo")],
+  binds: [host.Bind(source: cache, path: "/work", writable: true), host.Bind(source: root, path: "/repo", writable: true)],
   environment: {PATH: "/usr/bin:/bin", HOME: "/tmp", LANG: "C.UTF-8"},
   cwd: "/work",
   network: false,
