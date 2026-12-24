@@ -10,6 +10,7 @@ make -s olddefconfig
 lost=0
 while read -r line; do
     case $line in
+        '# '*' is not set') option=${line#'# '}; option=${option%' is not set'}; if grep -q "^$option=" "$KBUILD_OUTPUT/.config"; then lost=1; printf 'kept on: %s\n' "$line" >&2; fi ;;
         '' | '#'*) continue ;;
         *=n) option=${line%=n}; if grep -q "^$option=" "$KBUILD_OUTPUT/.config"; then lost=1; printf 'kept on: %s\n' "$line" >&2; fi ;;
         *) if ! grep -qxF "$line" "$KBUILD_OUTPUT/.config"; then lost=1; printf 'dropped: %s\n' "$line" >&2; fi ;;

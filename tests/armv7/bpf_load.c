@@ -77,6 +77,8 @@ static const char *name_of(const char *pin, unsigned index) {
     return index < BPF_DEF_CHAR_ARRAY_SIZE ? pin + index : "";
 }
 
+static int undefined;
+
 static struct bpf_object *open_object(const char *path, const char *only) {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     Elf *elf = elf_begin(fd, ELF_C_READ, NULL);
@@ -102,7 +104,10 @@ static struct bpf_object *open_object(const char *path, const char *only) {
     struct bpf_program *program;
     bpf_object__for_each_program(program, object) {
         const struct bpf_prog_def *def = definition(elf, bpf_program__name(program), progs, prog_bytes / sizeof(*progs));
-        if (!def) printf("probe-info %s has no Android definition\n", bpf_program__name(program));
+        if (!def) {
+            printf("probe-info %s has no Android definition\n", bpf_program__name(program));
+            undefined++;
+        }
         bool wanted = def && at_this_api(def->min_api_level_full, def->max_api_level_full) &&
                       in_range(def->min_kver, def->max_kver);
         if (def) {
@@ -149,6 +154,7 @@ static int check_object(const char *path, const char *label) {
         }
         bpf_object__close(object);
     }
+    if (total == 0) bad++;
     printf("probe-object %s wanted=%d accepted=%d compiled=%d\n", label, total, accepted, compiled);
     bpf_object__close(listing);
     return bad;
@@ -184,7 +190,7 @@ int main(void) {
         snprintf(path, sizeof(path), "/bpf/%s", entries[i]->d_name);
         bad += check_object(path, entries[i]->d_name);
     }
-    printf("probe-result %s failures=%d\n", bad == 0 && count > 2 ? "PASS" : "FAIL", bad);
+    printf("probe-result %s failures=%d\n", bad == 0 && undefined == 0 && count > 2 ? "PASS" : "FAIL", bad + undefined);
     sync();
     reboot(RB_POWER_OFF);
     return 1;

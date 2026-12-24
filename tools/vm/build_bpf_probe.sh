@@ -9,10 +9,13 @@ source=$3
 out=$4
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir -p "$work/root/bpf" "$work/root/dev" "$work/root/proc" "$work/root/sys" "$work/objects" "$work/include"
 progs=$tree/packages/modules/Connectivity/bpf/progs
 cd "$tree"
-for name in clatd dscpPolicy netd offload test; do
+for name in clatd dscpPolicy netd offload; do
     for variant in "" "@funcs"; do
         set --
         [ -z "$variant" ] || set -- -DBPF_USE_FUNCS
@@ -27,27 +30,27 @@ ln -s "$tree/external/libbpf/src" "$work/include/bpf"
 compile() {
     prefix=$1
     shift
-    for file in "$@"; do
-        case $file in -*) continue ;; esac
+    while read -r file; do
         base=${file##*/}
-        # shellcheck disable=SC2086 # the flags are a fixed word list
         arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=neon -O2 -w -D_GNU_SOURCE -D_LARGEFILE64_SOURCE \
-            -D_FILE_OFFSET_BITS=64 $flags -c -o "$work/objects/$prefix-${base%.c}.o" "$file"
-    done
+            -D_FILE_OFFSET_BITS=64 "$@" -c -o "$work/objects/$prefix-${base%.c}.o" "$file"
+    done < "$work/$prefix.sources"
 }
-flags="-I external/zlib"
-compile z external/zlib/adler32.c external/zlib/crc32.c external/zlib/deflate.c external/zlib/inffast.c \
+printf '%s\n' external/zlib/adler32.c external/zlib/crc32.c external/zlib/deflate.c external/zlib/inffast.c \
     external/zlib/inflate.c external/zlib/inftrees.c external/zlib/trees.c external/zlib/zutil.c \
-    external/zlib/compress.c external/zlib/uncompr.c external/zlib/gz*.c external/zlib/cpu_features.c
+    external/zlib/compress.c external/zlib/uncompr.c external/zlib/gz*.c external/zlib/cpu_features.c > "$work/z.sources"
+compile z -I external/zlib
 grep -v 'ZSTD' external/elfutils/config.h > "$work/include/config.h"
-flags="-std=gnu99 -DHAVE_CONFIG_H -I $work/include -I external/elfutils/lib -I external/elfutils/libelf -I external/zlib"
-compile elf external/elfutils/libelf/*.c external/elfutils/lib/eu-search.c
-flags="-I external/libbpf/include -I external/libbpf/include/uapi -I external/elfutils/libelf -I external/zlib"
-compile bpf external/libbpf/src/*.c
+printf '%s\n' external/elfutils/libelf/*.c external/elfutils/lib/eu-search.c > "$work/elf.sources"
+compile elf -std=gnu99 -DHAVE_CONFIG_H -I "$work/include" -I external/elfutils/lib -I external/elfutils/libelf -I external/zlib
+printf '%s\n' external/libbpf/src/*.c > "$work/bpf.sources"
+compile bpf -I external/libbpf/include -I external/libbpf/include/uapi -I external/elfutils/libelf -I external/zlib
 arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=neon -O2 -Wall -Wextra -Werror -static -o "$work/root/init" \
     -isystem external/libbpf/include/uapi -isystem external/libbpf/include -isystem "$work/include" \
     -isystem external/elfutils/libelf -isystem "$progs/include" \
     -isystem system/core/libcutils/include "$source" "$work"/objects/*.o
 cd "$work/root"
-find . -print | LC_ALL=C sort | cpio -o -H newc --quiet --reproducible > "$work/cpio"
+find . -print > "$work/files"
+LC_ALL=C sort -o "$work/files" "$work/files"
+cpio -o -H newc --quiet --reproducible < "$work/files" > "$work/cpio"
 gzip -n < "$work/cpio" > "$out"
