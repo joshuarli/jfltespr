@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "android": {
+    "manifest": "https://github.com/GrapheneOS/platform_manifest.git",
+    "tag": "2026121600",
+    "commit": "b8bb8e751c76ff8cf8b99a8b5162a323df32327c",
+    "signer_ed25519": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIUg/m5CoP83b0rfSCzYSVA4cw4ir49io5GPoxbgxdJE",
+    "aosp_tag": "android-17.0.0_r2",
+    "release_config": "cur",
+    "build_number": "2026121600",
+    "build_datetime": "1797379200"
+  },
+  "kernel": {
+    "version": "6.18.71",
+    "url": "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.71.tar.xz",
+    "sha256": "d11c81147c62c5e79497a5b21c53e157cc76ffca768b677f52d8433664896536",
+    "signer": "647F28654894E3BD457199BE38DBBDC86092693E",
+    "build_timestamp": "@1797984000"
+  },
+  "images": {
+    "builder": {
+      "dockerfile": "tools/builder/Dockerfile",
+      "tag": "jfltespr-builder"
+    },
+    "vm": {
+      "dockerfile": "tools/vm/Dockerfile",
+      "tag": "jfltespr-vm"
+    }
+  },
+  "donors": {
+    "lineage-jfltespr": {
+      "url": "https://github.com/LineageOS/android_device_samsung_jfltespr",
+      "commit": "9c846cfd32cbc6aa1bdb87f9e17cf119138b9962"
+    },
+    "lineage-jf-common": {
+      "url": "https://github.com/LineageOS/android_device_samsung_jf-common",
+      "commit": "5c8c1b8e9ec738faaa9d164e7dc80a5b65ae7831"
+    },
+    "lineage-kernel-jf": {
+      "url": "https://github.com/LineageOS/android_kernel_samsung_jf",
+      "commit": "5db762d02710cb2661ea3bb0cd004855212f8138"
+    },
+    "jdc-jflte": {
+      "url": "https://github.com/JDCTeam/android_device_samsung_jflte",
+      "commit": "863ac1fda15fc4118f78ff26a52815bca7f3a736"
+    }
+  }
+}

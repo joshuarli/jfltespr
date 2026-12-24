@@ -1,0 +1,102 @@
+##! Where large inputs live and how a heavy command runs on this host.
+
+type Donor = {url: Str, commit: Str}
+
+type Android = {
+  manifest: Str,
+  tag: Str,
+  commit: Str,
+  signer_ed25519: Str,
+  aosp_tag: Str,
+  release_config: Str,
+  build_number: Str,
+  build_datetime: Str,
+}
+
+type Kernel = {version: Str, url: Str, sha256: Str, signer: Str, build_timestamp: Str}
+
+## One pinned container image: its Dockerfile and local tag.
+export type Image = {dockerfile: Str, tag: Str}
+
+type Images = {builder: Image, vm: Image}
+
+## The pins in `sources.lock.json`.
+export type Lock = {schema: Int, android: Android, kernel: Kernel, images: Images, donors: Map[Donor]}
+
+## The repository checkout that holds the running script, which sits directly under `tools/`.
+export proc repository() [fs, process, error] -> Result[Path, Error] {
+  process.script_path()?.resolve()?.parent().parent()
+}
+
+## Read and validate the source lock.
+export proc lock(root: Path) [fs, error] -> Result[Lock, Error] {
+  json.read(fp"{root}/sources.lock.json")?.require()?
+}
+
+## Sources, build outputs and logs are kept out of git here; `JFLTESPR_CACHE` overrides it.
+export proc cache() [env, error] -> Result[Path, Error] {
+  if let Ok(chosen) = e"JFLTESPR_CACHE" { return Ok(fp"{chosen}") }
+  fp"{e"HOME"?}/.cache/jfltespr"
+}
+
+## One directory shared into a container, at PATH inside it.
+export type Bind = {source: Path, path: Str}
+
+## A container built from one of the pinned images: its root filesystem, what is shared into it, its environment, its working directory, and whether it can reach the network.
+export type Container = {rootfs: Path, binds: List[Bind], environment: Map[Str], cwd: Str, network: Bool}
+
+## The `bwrap` command line that runs COMMAND in CONTAINER without privileges.
+export pure container_argv(container: Container, command: List[Str]) -> List[Str] {
+  var argv = [
+    "bwrap",
+    "--die-with-parent",
+    "--unshare-pid",
+    "--unshare-ipc",
+    "--unshare-uts",
+    "--hostname",
+    "builder",
+    "--bind",
+    container.rootfs.display(),
+    "/",
+    "--dev-bind",
+    "/dev",
+    "/dev",
+    "--proc",
+    "/proc",
+    "--clearenv",
+  ]
+  argv += if container.network { ["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"] } else { ["--unshare-net"] }
+  for bind in container.binds { argv += ["--bind", bind.source.display(), bind.path] }
+  for {key, value} in container.environment { argv += ["--setenv", key, value] }
+  argv += ["--chdir", container.cwd, "--"]
+  argv + command
+}
+
+## COMMAND inside a budgeted leaf named NAME when this host has `agent-admit`, else COMMAND itself.
+export pure budgeted(admit: Bool, name: Str, memory: Str, patience: Str, command: List[Str]) -> List[Str] {
+  return command unless admit
+  ["agent-admit", "--class", "bench", "--name", name, "--memory-max", memory, "--wait", patience, "--", @command]
+}
+
+## Whether heavy commands on this host go through `agent-admit`.
+export proc admits() [process] -> Bool {
+  process.which("agent-admit") is Ok(_)
+}
+
+## A command that ran and failed, with the end of its log.
+export error HostError = CommandFailed(log: Path, message: Str)
+
+## Run ARGV with its output in LOG, and fail with the end of the log when it fails.
+export proc logged(argv: List[Str], log: Path) [fs, process, error] -> Result[Unit, Error] {
+  log.parent().mkdir()
+  log.write("")
+  let program = argv[0]
+  let status = process.run(
+    process.command_argv(program, argv, stdout: log, stderr: log, stdout_append: true, stderr_append: true),
+  )?
+  return when status.ok
+  let lines = log.read_lines()?
+  let from = if lines.len() > 30 { lines.len() - 30 } else { 0 }
+  let ending = lines[from..].join("\n")
+  Err(HostError.CommandFailed(log:, message: f"{program} failed; {log} ends:\n{ending}"))
+}

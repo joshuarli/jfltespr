@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remove-project name="device_google_akita-kernels_6.1"/>
+  <remove-project name="device_google_bluejay-kernels_6.1"/>
+  <remove-project name="device_google_caimito-kernels_6.1"/>
+  <remove-project name="device_google_comet-kernels_6.1"/>
+  <remove-project name="device_google_felix-kernels_6.1"/>
+  <remove-project name="device_google_laguna-kernels_6.18"/>
+  <remove-project name="device_google_lynx-kernels_6.1"/>
+  <remove-project name="device_google_pantah-kernels_6.1"/>
+  <remove-project name="device_google_pixel-kernels_6.18"/>
+  <remove-project name="device_google_raviole-kernels_6.1"/>
+  <remove-project name="device_google_shusky-kernels_6.1"/>
+  <remove-project name="device_google_spacecraft-kernels_6.18"/>
+  <remove-project name="device_google_stallion-kernels_6.1"/>
+  <remove-project name="device_google_tangorpro-kernels_6.1"/>
+  <remove-project name="device_google_tegu-kernels_6.1"/>
+</manifest>
