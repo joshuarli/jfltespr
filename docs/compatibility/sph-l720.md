@@ -6,12 +6,28 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 
 | Route | State | Why |
 | --- | --- | --- |
-| Android 17 framework, 32-bit userspace | Partly shown | The linker, Bionic, shell and BoringSSL build for ARMv7 and run on the QEMU guest. ART and system_server have not run yet. |
+| Android 17 framework, 32-bit userspace | Shown on an emulated CPU | A full 32-bit product boots to the launcher on a QEMU Cortex-A15 with 2 GiB, with SELinux enforcing. Settings, networking and the app lifecycle work. It needs the patches below. |
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
-| Android 17 on a modern 32-bit kernel | Possible with one patch | The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
+| Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 6.18.71 runs it with three small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
 | Current Google Play packages on ARMv7 | Statically available | A December 2026 Play Store is genuine and complete on ARMv7. The Play services build examined is from 2025. Neither has run, and server acceptance is unverified. |
 
+## What a 32-bit-only phone needed
+
+GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-bit primary zygote is not expected. All but the last two stopped the product from building or reaching the launcher.
+
+| Problem | Fix |
+| --- | --- |
+| The network BPF loader refuses 32-bit kernels | `patches/framework/0001`, explained below |
+| The product includes Vanadium, which is prebuilt for 64-bit only | `0002` leaves WebView and the browser out |
+| system_server raises its open-file limit above what a 32-bit zygote may have | `0003` keeps the 32-bit limit |
+| Secure app spawning recognizes only a 64-bit primary zygote, so no app starts | `0004` enables it for a 32-bit one, and stops sending apps to a compat zygote that exists only on 64-bit |
+| Shared memory uses the ashmem driver, which mainline Linux lacks | The product sets `sys.use_memfd` |
+| Apps cannot allocate display buffers | `patches/kernel/0001`, which Android's own kernels carry too |
+| SELinux refuses memfds shared between services | `patches/kernel/0002`, a backport from a later mainline release |
+| The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/0003`, which Android's own kernels carry too |
+
+The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's.
 ## Kernel gates in the network BPF loader
 
 `packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp` exits with an error, and the boot never reaches `bpf.progs_loaded`, when any of these holds:
@@ -39,10 +55,12 @@ The loader also rejects any program that the kernel could not compile to machine
 
 | Objects | Programs | JIT only | JIT with interpreter |
 | --- | --- | --- | --- |
-| Standard (`netd.o`, `offload.o`, `clatd.o`, `dscpPolicy.o`) | 34 | 20 load | 34 load, 14 of them interpreted |
+| Standard (`netd.o`, `offload.o`, `clatd.o`, `dscpPolicy.o`) | 36 | 20 load | 36 load, 16 of them interpreted |
 | Newer `@funcs` variants, chosen on 6.6.118 and later | 36 | 17 load | 34 load, 17 of them interpreted |
 
-The two `@funcs` programs that still fail use callbacks, which Linux allows only in compiled programs. Every program Android needs therefore runs on this CPU if the kernel keeps its BPF interpreter and the loader picks the standard objects. `patches/framework/0001-netbpfload-armv7.patch` makes both changes and lifts the 32-bit checks, on ARMv7 only. The patch has not been compiled yet.
+The two `@funcs` programs that still fail use callbacks, which Linux allows only in compiled programs. The standard objects work, but upstream leaves the traffic accounting programs for Linux 6.12 and later out of them, because it expects such kernels to take the `@funcs` variants. Without those programs `netd` aborts and the phone reboots.
+
+`patches/framework/0001-netbpfload-armv7.patch` lifts the 32-bit checks, picks the standard objects, builds the missing programs into them and accepts interpreted programs, on ARMv7 only. With it and a kernel that keeps its BPF interpreter, `netd` starts. The probe fails when a program has no version for the running kernel.
 
 Interpreted accounting costs CPU time on every packet; how much has not been measured. Keeping the interpreter also departs from Android's base configuration, which requires `BPF_JIT_ALWAYS_ON` as a hardening measure. Adding atomics to the kernel's Arm JIT would remove most of both costs.
 
@@ -51,7 +69,7 @@ Interpreted accounting costs CPU time on every packet; how much has not been mea
 Compared with the 260 entries of the newest populated base fragment, `kernel/configs/b/android-6.12` (the 6.18 fragments are empty at this tag):
 
 - **`lineageos_jf_defconfig`, Linux 3.4.113:** 150 match. The gaps that no configuration can close include `BPF_SYSCALL`, `CGROUP_BPF`, `NET_CLS_BPF`, `ANDROID_BINDERFS`, `PSI`, `FS_VERITY`, `SYNC_FILE`, `XFRM_INTERFACE` and `USB_CONFIGFS`.
-- **`kernel/virt-armv7.config`, Linux 6.18.71:** carries every entry that applies to a virtual ARMv7 machine. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline.
+- **`kernel/virt-armv7.config`, Linux 6.18.71:** carries every entry that applies to a virtual ARMv7 machine. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
 
 The 6.18.71 kernel boots under QEMU as `armv7l` with 32-bit userspace. The probe in `tests/armv7/probe_init.c` passes for binder protocol 8, hwbinder, binderfs, SELinux, bpffs, BPF maps, cgroup v2, seccomp filters, PSI, memfd sealing, userfaultfd and pidfd.
 
@@ -103,4 +121,6 @@ Account login, store access and updates on ARMv7 are unverified and need the own
 
 ## Go or no-go
 
-Go, for the next step only. The BPF programs load, so the first of two discriminating experiments passed. The second is to boot `aosp_arm` on the QEMU guest as far as system_server. If it starts, the framework route is viable and the device kernel becomes the main risk. If it does not, evaluate Android 15: its loader still accepts 32-bit kernels from 4.19 up to, but not including, 5.16.
+Go for the framework. Both discriminating experiments passed on an emulated CPU: the BPF programs load, and Android 17 boots to the launcher and runs apps in 32 bits at 2 GiB. Android 15 is no longer needed as a fallback for the framework.
+
+The device kernel and its drivers are now the main risk. A mainline kernel for this phone needs display, touch, Wi-Fi, audio and power management, and none of that has been tried. The virtual phone uses software rendering and says nothing about speed on the Snapdragon 600.

@@ -1,0 +1,63 @@
+Start apps from a 32-bit primary zygote
+
+GrapheneOS starts each app in a fresh process, but sets this up only for a
+64-bit primary or a 32-bit secondary zygote. Apps without hardened_malloc are
+sent to a compat zygote, which exists only on 64-bit. A 32-bit-only phone
+therefore starts no app at all.
+
+diff --git a/frameworks/base/core/java/android/os/ZygoteProcess.java b/frameworks/base/core/java/android/os/ZygoteProcess.java
+index ec6fc8a7d..7a893da85 100644
+--- a/frameworks/base/core/java/android/os/ZygoteProcess.java
++++ b/frameworks/base/core/java/android/os/ZygoteProcess.java
+@@ -36,6 +36,8 @@ import com.android.internal.os.ZygoteConfig;
+ import com.android.internal.os.ZygoteExtraArgs;
+ import com.android.internal.os.ZygoteType;
+ 
++import dalvik.system.VMRuntime;
++
+ import java.io.BufferedWriter;
+ import java.io.DataInputStream;
+ import java.io.IOException;
+@@ -1137,7 +1139,8 @@ public class ZygoteProcess implements IZygoteProcess {
+         try {
+             ZygoteState primaryZygoteState = attemptConnectionToPrimaryZygote();
+             if (primaryZygoteState.matches(abi)) {
+-                if (!mIsChildZygoteProcess && zsm == ZygoteSelectionMode.PreferCompatZygote) {
++                if (!mIsChildZygoteProcess && zsm == ZygoteSelectionMode.PreferCompatZygote
++                        && VMRuntime.is64BitAbi(abi)) {
+                     ZygoteState compatZygoteState = attemptConnectionToZygote(ZygoteType.Compat);
+                     if (!compatZygoteState.matches(abi)) {
+                         throw new IllegalStateException("primary and compat zygotes must match same ABIs");
+diff --git a/frameworks/base/core/java/com/android/internal/os/ExecSpawning.java b/frameworks/base/core/java/com/android/internal/os/ExecSpawning.java
+index a49c585f3..9674c9f7a 100644
+--- a/frameworks/base/core/java/com/android/internal/os/ExecSpawning.java
++++ b/frameworks/base/core/java/com/android/internal/os/ExecSpawning.java
+@@ -2,6 +2,7 @@ package com.android.internal.os;
+ 
+ import android.content.pm.ApplicationInfo;
+ import android.os.ParcelFileDescriptor;
++import android.os.Process;
+ import android.util.Log;
+ 
+ import com.android.internal.util.Preconditions;
+@@ -36,8 +37,8 @@ public class ExecSpawning {
+         String arg = argv[argv.length - 1];
+         if (!arg.startsWith(COMMAND_FD_ARG)) {
+             if (arg.equals("--socket-name=zygote")) {
+-                // we're in the primary 64-bit zygote
+-                ZygoteCommandRecorder.enable(true);
++                // we're in the primary zygote
++                ZygoteCommandRecorder.enable(Process.is64Bit());
+             } else if (arg.equals("--enable-lazy-preload") && "--socket-name=zygote_secondary".equals(argv[argv.length - 2])) {
+                 // we're in the 32-bit zygote
+                 ZygoteCommandRecorder.enable(false);
+diff --git a/system/core/rootdir/init.zygote32.rc b/system/core/rootdir/init.zygote32.rc
+index f4b7c41..138433b 100644
+--- a/system/core/rootdir/init.zygote32.rc
++++ b/system/core/rootdir/init.zygote32.rc
+@@ -1,4 +1,4 @@
+-service zygote /system/bin/app_process -Xzygote /system/bin --zygote --start-system-server
++service zygote /system/bin/app_process -Xzygote /system/bin --zygote --start-system-server --socket-name=zygote
+     class main
+     priority -20
+     user root

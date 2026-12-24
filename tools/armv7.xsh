@@ -25,7 +25,7 @@ proc build_probe(probe: Probe) -> Result[Path, Error] {
     ]
     Userspace => [
       "/repo/tools/vm/build_userspace.sh",
-      "/work/out/virtual-armv7/target/product/generic",
+      "/work/out/virtual-armv7/target/product/virt_arm",
       "/repo/tests/armv7/mount_init.c",
       "/repo/tests/armv7/userspace_probe.sh",
     ]

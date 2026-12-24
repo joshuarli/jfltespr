@@ -7,8 +7,8 @@ enum Target: Str { VirtualX86 = "virtual-x86_64", VirtualArm = "virtual-armv7" }
 ## The heap limit keeps Go tools from growing past the leaf, which would kill everything in it. Soong writes it into the analysis command, so a run with another limit analyzes again.
 const GO_LIMIT = "9500MiB"
 
-## Analyzing the product was killed at 8 GiB, and so was compiling it with eight jobs.
-const MEMORY = "11G"
+## Analyzing the product was killed at 8 GiB, and compiling the ARMv7 one with twelve jobs was killed at 14 GiB.
+const MEMORY = "14G"
 ## A rule in `hardware/ril` runs this tool without declaring it, so analysis has to be told.
 const UNDECLARED = "protoc-gen-nanopb"
 const JOBS = 8
@@ -22,7 +22,7 @@ let tree = fp"{cache}/grapheneos"
 pure product(target: Target) -> Str {
   match target {
     VirtualX86 => "sdk_phone64_x86_64"
-    VirtualArm => "aosp_arm"
+    VirtualArm => "jfltespr_virt_arm"
   }
 }
 
@@ -31,7 +31,7 @@ pure defaults(target: Target) -> List[Str] {
   let device = f"{product(target)}_generated_device"
   match target {
     VirtualX86 => [device, "adb", "sgdisk"]
-    VirtualArm => [device]
+    VirtualArm => [device, "sgdisk"]
   }
 }
 
@@ -147,6 +147,14 @@ proc soong(target: Target, modules: List[Str]) {
   let out = fp"{cache}/out/{target}"
   out.mkdir()
   fp"{tree}/out".mkdir()
+  let kernel = fp"{cache}/kernel/out-virt/arch/arm/boot"
+  let devices = match target {
+    VirtualX86 => []
+    VirtualArm => [
+      host.Bind(source: fp"{root}/device/virt_arm", path: "/work/grapheneos/device/jfltespr/virt_arm", writable: false),
+      host.Bind(source: kernel, path: "/work/grapheneos/device/jfltespr/kernel", writable: false),
+    ]
+  }
   let environment: Map[Str] = {
     BUILD_DATETIME: lock.android.build_datetime,
     BUILD_NUMBER: lock.android.build_number,
@@ -158,7 +166,7 @@ proc soong(target: Target, modules: List[Str]) {
     SOONG_NINJA: "ninja",
     SOONG_PARTIAL_ANALYSIS: ["droid", UNDECLARED, @modules].join(","),
   }
-  let box = container(false, environment, [host.Bind(source: out, path: "/work/grapheneos/out", writable: true)])?
+  let box = container(false, environment, [host.Bind(source: out, path: "/work/grapheneos/out", writable: true), @devices])?
   let command = [
     "build/soong/soong_ui.bash",
     "--make-mode",

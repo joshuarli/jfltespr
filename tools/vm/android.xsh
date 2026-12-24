@@ -2,7 +2,7 @@
 
 const package = "dev.jfltespr.fixture"
 const activity = "dev.jfltespr.fixture/.ProbeActivity"
-const resumed = "dumpsys activity activities | grep topResumedActivity="
+const focused = "dumpsys window | grep mCurrentFocus="
 
 ## A device reached through ADB as SERIAL. Results go to PLACE. PATIENCE multiplies every time limit, for guests that run emulated.
 export type Device = {adb: Path, serial: Str, place: Path, patience: Int}
@@ -117,8 +117,9 @@ proc install(device: Device, stage: Str, version: Int) {
   report(device, stage, "Success" in text, text)
 }
 
+# Whether ACTIVITY's window has the input focus. An activity can be resumed before that, or behind the lock screen.
 proc in_front(device: Device, name: Str, activity: Str) {
-  report(device, name, appears(device, resumed, activity, 60)?, shell(device, resumed))
+  report(device, name, appears(device, focused, activity, 60)?, shell(device, focused))
 }
 
 ## Security mode, memory, launcher, Settings, input, and an HTTP request to a server this starts on the host side.
@@ -134,11 +135,13 @@ export proc check_system(device: Device, memory: Int) -> Result[Unit, Error] {
   report(device, "memory", total as Int <= memory * 1024, f"{total} KiB for {memory} MiB")
   let identity = shell(device, "getprop ro.build.fingerprint; getprop ro.build.version.release; getprop ro.product.cpu.abilist")
   report(device, "identity", ":userdebug/" in identity, identity)
+  let _ = shell(device, "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
   in_front(device, "launcher", "QuickstepLauncher")
-  let _ = shell(device, "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; am start -W -a android.settings.SETTINGS")
-  in_front(device, "settings", "com.android.settings")
-  let _ = shell(device, "input keyevent KEYCODE_HOME")
-  in_front(device, "input", "QuickstepLauncher")
+  let _ = shell(device, "am start -W -a android.settings.SETTINGS")
+  in_front(device, "settings", "SettingsHomepageActivity")
+  # Android ignores Home until it hears that the lock screen is gone, which can take seconds, so press it again like a person would.
+  let home = appears(device, f"input keyevent KEYCODE_HOME; {focused}", "QuickstepLauncher", 60)?
+  report(device, "input", home, shell(device, focused))
   let online = appears(device, "dumpsys connectivity", "CONNECTED extra", 60)?
   let reply = shell(device, "printf 'GET /token HTTP/1.0\r\n\r\n' | nc -w 20 10.0.2.2 8000")
   report(device, "network", online and "jfltespr-network" in reply, reply)

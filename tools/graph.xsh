@@ -18,7 +18,7 @@ let cache = host.cache()?
 pure product(target: Target) -> Str {
   match target {
     VirtualX86 => "sdk_phone64_x86_64"
-    VirtualArm => "aosp_arm"
+    VirtualArm => "jfltespr_virt_arm"
   }
 }
 

@@ -1,0 +1,22 @@
+Keep the open-file limit of a 32-bit system_server within what init allows
+
+GrapheneOS raises it to 256Ki. init caps a 32-bit zygote at 32Ki, because 32-bit
+stdio stores descriptors in a short, so the call fails and system_server dies.
+
+diff --git a/frameworks/base/core/jni/com_android_internal_os_Zygote.cpp b/frameworks/base/core/jni/com_android_internal_os_Zygote.cpp
+index 943322bb9..93c916858 100644
+--- a/frameworks/base/core/jni/com_android_internal_os_Zygote.cpp
++++ b/frameworks/base/core/jni/com_android_internal_os_Zygote.cpp
+@@ -1968,7 +1968,12 @@ static void SpecializeCommon(JNIEnv* env, ExtraArgs& extra_args, uid_t uid, uid_
+     auto app_data_dir = extract_fn(managed_app_data_dir);
+ 
+     {
++#if defined(__LP64__)
+         unsigned max_fds = is_system_server ? 256 * 1024 : 32 * 1024;
++#else
++        // 32-bit stdio stores descriptors in a short, so init caps this zygote at 32Ki.
++        unsigned max_fds = 32 * 1024;
++#endif
+ 
+         rlimit rl = {};
+         rl.rlim_cur = max_fds;

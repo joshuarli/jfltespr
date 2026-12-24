@@ -1,0 +1,41 @@
+Leave WebView and the browser out of the ARMv7 product
+
+GrapheneOS prebuilds Vanadium for 64-bit processors only, so the 32-bit system
+image depends on a disabled module. The phone's product excludes both anyway.
+
+diff --git a/build/make/target/product/generic/Android.bp b/build/make/target/product/generic/Android.bp
+index 3b5af8d..e0e8e64 100644
+--- a/build/make/target/product/generic/Android.bp
++++ b/build/make/target/product/generic/Android.bp
+@@ -449,7 +449,6 @@ android_filesystem_defaults {
+         ///////////////////////////////////////////
+         // media_product
+         ///////////////////////////////////////////
+-        "TrichromeWebView",
+         "preinstalled-packages-media-product.xml",
+ 
+         // AUDIO
+diff --git a/build/make/target/product/handheld_product.mk b/build/make/target/product/handheld_product.mk
+index 2a4602d..43cdb80 100644
+--- a/build/make/target/product/handheld_product.mk
++++ b/build/make/target/product/handheld_product.mk
+@@ -40,7 +40,6 @@ PRODUCT_PACKAGES += \
+     talkback \
+     ThemePicker \
+     ThemesStub \
+-    TrichromeChrome \
+     frameworks-base-overlays
+ 
+ PRODUCT_PACKAGES_DEBUG += \
+diff --git a/build/make/target/product/media_product.mk b/build/make/target/product/media_product.mk
+index 11f248f..01f7333 100644
+--- a/build/make/target/product/media_product.mk
++++ b/build/make/target/product/media_product.mk
+@@ -28,7 +28,6 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/base_product.mk)
+ #
+ # LINT.IfChange
+ PRODUCT_PACKAGES += \
+-    TrichromeWebView \
+ 
+ # Allowlist for packages included in media_product.mk
+ PRODUCT_PACKAGES += preinstalled-packages-media-product.xml
