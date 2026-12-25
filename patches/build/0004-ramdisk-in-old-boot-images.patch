@@ -1,0 +1,54 @@
+Put the ramdisk and load addresses into old boot images
+
+Without Make, Soong builds boot.img from the kernel alone, because newer phones
+keep the ramdisk in init_boot and load addresses in vendor_boot. A phone whose
+boot image format is older than version 3 has neither partition, so its image
+had no first stage and the wrong addresses, and the build reported success.
+
+diff --git a/build/soong/fsgen/boot_imgs.go b/build/soong/fsgen/boot_imgs.go
+--- a/build/soong/fsgen/boot_imgs.go
++++ b/build/soong/fsgen/boot_imgs.go
+@@ -111,10 +111,19 @@
+ 		cmdline = partitionVariables.InternalKernelCmdline
+ 	}
+ 
++	// Before version 3 the boot image also holds the ramdisk and the addresses to load it at.
++	var ramdisk, mkbootimgArgs *string
++	if v, exists := boardBootHeaderVersion(partitionVariables); exists && v < 3 {
++		ramdisk = proptools.StringPtr(generatedModuleNameForPartition(ctx.Config(), "ramdisk"))
++		mkbootimgArgs = proptools.StringPtr(partitionVariables.BoardMkbootimgArgs)
++	}
++
+ 	ctx.CreateModule(
+ 		filesystem.BootimgFactory,
+ 		&filesystem.BootimgProperties{
+ 			Kernel_prebuilt: proptools.NewSimpleConfigurable(kernelSrc),
++			Ramdisk_module:  ramdisk,
++			Mkbootimg_args:  mkbootimgArgs,
+ 			Dtb_prebuilt:    dtbPrebuilt,
+ 			Cmdline:         cmdline,
+ 			Stem:            stem,
+diff --git a/build/soong/filesystem/bootimg.go b/build/soong/filesystem/bootimg.go
+--- a/build/soong/filesystem/bootimg.go
++++ b/build/soong/filesystem/bootimg.go
+@@ -49,6 +49,9 @@
+ 	// Filesystem module that is used as ramdisk
+ 	Ramdisk_module *string
+ 
++	// Further arguments for mkbootimg.
++	Mkbootimg_args *string
++
+ 	// Filesystem module that is used as --vendor_ramdisk_fragment for mkbootimg
+ 	// Only supported for vendor_boot partition type.
+ 	Ramdisk_fragment_modules []string
+@@ -429,6 +432,10 @@
+ 
+ 	cmd.FlagWithArg("--header_version ", headerVersion)
+ 
++	if args := proptools.String(b.properties.Mkbootimg_args); args != "" {
++		cmd.Flag(args)
++	}
++
+ 	ramdiskName := proptools.String(b.properties.Ramdisk_module)
+ 	if ramdiskName != "" {
+ 		ramdisk := ctx.GetDirectDepProxyWithTag(ramdiskName, bootimgRamdiskDep)

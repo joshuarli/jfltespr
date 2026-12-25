@@ -1,0 +1,17 @@
+Compress the kernel without xz's branch filter for Arm
+
+Android's build unpacks the kernel image to read its version and options. The
+xz it ships has no Arm filter and reports corrupt data. The image grows by 6%.
+
+--- a/scripts/xz_wrap.sh
++++ b/scripts/xz_wrap.sh
+@@ -47,10 +47,8 @@ case $SRCARCH in
+ 	arm)
+ 		if is_enabled CONFIG_THUMB2_KERNEL; then
+ 			ALIGN=2
+-			BCJ=--armthumb
+ 		else
+ 			ALIGN=4
+-			BCJ=--arm
+ 		fi
+ 		;;

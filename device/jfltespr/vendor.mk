@@ -1,0 +1,74 @@
+PRODUCT_SHIPPING_API_LEVEL := 37
+PRODUCT_USE_DYNAMIC_PARTITIONS := true
+PRODUCT_CHARACTERISTICS := nosdcard
+
+$(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_vendor.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/languages_full.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
+$(call inherit-product, frameworks/native/build/phone-xhdpi-2048-dalvik-heap.mk)
+$(call inherit-product, frameworks/av/services/audiopolicy/audio_policy_config_vendor_1.mk)
+$(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
+
+PRODUCT_SOONG_NAMESPACES += device/generic/goldfish
+
+PRODUCT_COPY_FILES += \
+    device/jfltespr/kernel/zImage-dtb:kernel \
+    frameworks/native/data/etc/aosp_excluded_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/aosp_excluded_hardware.xml \
+    frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml \
+    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml
+
+PRODUCT_PACKAGES += \
+    e2fsck \
+    fstab.jfltespr \
+    fstab.jfltespr.ramdisk \
+    init.jfltespr.rc \
+    ueventd.jfltespr.rc
+
+# Display: the kernel's modesetting driver, with everything drawn by the CPU.
+PRODUCT_REQUIRES_INSECURE_EXECMEM_FOR_SWIFTSHADER := true
+PRODUCT_PACKAGES += \
+    android.hardware.graphics.allocator-service.minigbm \
+    com.android.hardware.graphics.composer.drm_hwcomposer \
+    mapper.minigbm \
+    vulkan.pastel
+PRODUCT_VENDOR_PROPERTIES += \
+    debug.sf.nobootanimation=1 \
+    ro.cpuvulkan.version=4202496 \
+    ro.hardware.egl=angle \
+    ro.hardware.gralloc=minigbm \
+    ro.hardware.vulkan=pastel \
+    ro.opengles.version=196609 \
+    ro.sf.lcd_density=480 \
+    vendor.hwc.drm.device=/dev/dri/card0 \
+    vendor.minigbm.debug=nocompression
+
+# There is no working secure hardware, so keys and lock screen attempts are protected by software only.
+PRODUCT_PACKAGES += \
+    com.android.hardware.gatekeeper.nonsecure \
+    com.android.hardware.keymint.rust_nonsecure
+
+PRODUCT_PACKAGES += \
+    android.hardware.audio.parameter_parser.example_service \
+    android.hardware.drm-service.clearkey \
+    android.hardware.health-service.example \
+    android.hardware.media.c2-default-service \
+    com.android.hardware.audio \
+    com.android.hardware.power \
+    com.android.hardware.usb \
+    com.android.hardware.wifi \
+    com.google.cf.wpa_supplicant
+
+PRODUCT_VENDOR_PROPERTIES += \
+    media.c2.hal.selection=aidl \
+    persist.sys.usb.config=adb \
+    persist.sys.zram_enabled=1 \
+    ro.carrier=unknown \
+    ro.surface_flinger.running_without_sync_framework=true \
+    wifi.interface=wlan0
+
+DEVICE_MANIFEST_FILE := device/jfltespr/jfltespr/manifest.xml
+PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
+PRODUCT_COMPRESSED_APEX := false
+PRODUCT_SET_DEBUGFS_RESTRICTIONS := true

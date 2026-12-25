@@ -1,0 +1,9 @@
+system /system erofs ro wait,logical,first_stage_mount
+system_ext /system_ext erofs ro wait,logical,first_stage_mount
+product /product erofs ro wait,logical,first_stage_mount
+vendor /vendor erofs ro wait,logical,first_stage_mount
+/dev/block/by-name/cache /metadata ext4 nodev,noatime,nosuid wait,check,formattable,first_stage_mount
+# Linux has no dm-default-key, so /data has file-based encryption without the metadata layer above it.
+/dev/block/by-name/userdata /data ext4 nodev,noatime,nosuid,errors=panic latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts
+/dev/block/by-name/fota /misc emmc defaults defaults
+/dev/block/zram0 none swap defaults zramsize=75%

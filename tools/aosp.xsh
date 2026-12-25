@@ -2,7 +2,7 @@
 
 use host
 
-enum Target: Str { VirtualX86 = "virtual-x86_64", VirtualArm = "virtual-armv7" }
+enum Target: Str { VirtualX86 = "virtual-x86_64", VirtualArm = "virtual-armv7", Phone = "jfltespr" }
 
 ## The heap limit keeps Go tools from growing past the leaf, which would kill everything in it. Soong writes it into the analysis command, so a run with another limit analyzes again.
 const GO_LIMIT = "9500MiB"
@@ -23,6 +23,7 @@ pure product(target: Target) -> Str {
   match target {
     VirtualX86 => "sdk_phone64_x86_64"
     VirtualArm => "jfltespr_virt_arm"
+    Phone => "jfltespr_phone"
   }
 }
 
@@ -32,6 +33,7 @@ pure defaults(target: Target) -> List[Str] {
   match target {
     VirtualX86 => [device, "adb", "sgdisk"]
     VirtualArm => [device, "sgdisk"]
+    Phone => [device]
   }
 }
 
@@ -107,11 +109,11 @@ proc sync() {
   print f"synced {tag}"
 }
 
-## Every build carries `patches/build`, which changes only build tools; the ARMv7 one also carries `patches/framework`, so the emulator product stays unmodified GrapheneOS.
+## Every build carries `patches/build`, which changes only build tools; the ARMv7 ones also carry `patches/framework`, so the emulator product stays unmodified GrapheneOS.
 pure patch_sets(target: Target) -> List[Str] {
   match target {
     VirtualX86 => ["build"]
-    VirtualArm => ["build", "framework"]
+    VirtualArm | Phone => ["build", "framework"]
   }
 }
 
@@ -160,6 +162,7 @@ proc soong(target: Target, modules: List[Str]) {
   let devices = match target {
     VirtualX86 => []
     VirtualArm => product_binds("virt_arm", "virt")
+    Phone => product_binds("jfltespr", "jfltespr")
   }
   let environment: Map[Str] = {
     BUILD_DATETIME: lock.android.build_datetime,
@@ -187,9 +190,24 @@ proc soong(target: Target, modules: List[Str]) {
   host.logged(argv, fp"{cache}/logs/{target}.log")
 }
 
+## Fails unless the phone's boot image has a ramdisk and the addresses its bootloader needs. Soong builds an image without them and reports success.
+proc check_boot_image() {
+  let out = host.Bind(source: fp"{cache}/out/jfltespr", path: "/work/grapheneos/out", writable: false)
+  let argv = host.container_argv(
+    container(false, {}, [out])?,
+    ["python3", "system/tools/mkbootimg/unpack_bootimg.py", "--boot_img", "out/target/product/jfltespr/boot.img", "--out", "/tmp/boot"],
+  )
+  let header = run.text @argv
+  for expected in ["kernel load address: 0x80208000", "ramdisk load address: 0x82200000", "kernel tags load address: 0x80200100", "page size: 2048"] {
+    guard expected in header else { fail f"boot.img lacks '{expected}':\n{header}" }
+  }
+  guard "ramdisk size: 0\n" not in header else { fail "boot.img has no ramdisk" }
+}
+
 proc build(target: Target, modules: List[Str]) {
   apply_patches(target)
   soong(target, modules)
+  if target == .Phone { check_boot_image() }
   print f"built {modules.join(" ")} for {target}"
 }
 
@@ -205,7 +223,7 @@ if args[0] == "sync" and args.len() == 1 {
 
 if args[0] == "build" and args.len() > 1 {
   guard let target = args[1].require(Target) else {
-    eprint f"unknown target {args[1]}; one of virtual-x86_64, virtual-armv7"
+    eprint f"unknown target {args[1]}; one of virtual-x86_64, virtual-armv7, jfltespr"
     exit 2
   }
 

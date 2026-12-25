@@ -1,0 +1,5 @@
+firmware_directories /vendor/firmware/
+
+/dev/dri/card0            0660   system     graphics
+/dev/dri/renderD128       0666   system     graphics
+/dev/rtc0                 0640   system     system

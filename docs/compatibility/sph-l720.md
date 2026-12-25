@@ -9,7 +9,7 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 | Android 17 framework, 32-bit userspace | Shown on an emulated CPU | A full 32-bit product boots to the launcher on a QEMU Cortex-A15 with 2 GiB, with SELinux enforcing. Settings, networking and the app lifecycle work. It needs the patches below. |
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
 | Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 7.2, the base of the mainline Galaxy S4 work, runs it with five small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
-| A kernel for this phone | Builds, never run | The same tree has drivers for the display, touchscreen, Wi-Fi, audio and charging, reported working on the GT-I9505. An SPH-L720 device tree and a 7 MB image come out of it. |
+| A kernel and images for this phone | Build, never run | The same tree has drivers for the display, touchscreen, Wi-Fi, audio and charging, reported working on the GT-I9505. It builds with an SPH-L720 device tree, and Android's images for the phone fit its partitions. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
 | Current Google Play packages on ARMv7 | Reach Google's servers; sign-in needs another Play services build | On an emulated phone with a network, Google's check-in server accepted the phone, and the Play Store opened its sign-in page. The only phone build of Play services at hand lacks a part that Android 15 and later need, so sign-in stops before asking for an account. That cause is inferred from the logs. |
 
@@ -95,7 +95,7 @@ Known limits from the GT-I9505 reports, none checked here:
 
 The kernel needs firmware files from the phone at run time, for Wi-Fi (`brcmfmac4335` with its board settings) and the GPU. They are not in this repository.
 
-The boot partition holds 10,485,760 bytes. The kernel with its device tree takes 6.8 MB of that. `tools/kernel/build.sh` also fails when the kernel, while unpacking itself, would reach the ramdisk that the bootloader put 32 MiB into memory; 2.0 MB are left.
+The boot partition holds 10,485,760 bytes. The kernel with its device tree takes 7,238,725 of them and the ramdisk 2,913,253, so 329,728 are left; the kernel has little room to grow unless the ramdisk shrinks. The build fails when the image is too large, has no ramdisk or carries the wrong load addresses. `tools/kernel/build.sh` also fails when the kernel, while unpacking itself, would reach the ramdisk that the bootloader put 32 MiB into memory; 1.6 MB are left.
 
 ## Hardware services
 
@@ -113,8 +113,8 @@ Sizes from the donor `BoardConfigCommon.mk`; the phone itself has not been read.
 
 | Partition | Bytes | Consequence |
 | --- | --- | --- |
-| boot, recovery | 10,485,760 each | The phone's kernel takes 6.8 MB; see above. |
-| system | 2,894,069,760 | Holds Android's logical partitions: system, system_ext, product and vendor. |
+| boot, recovery | 10,485,760 each | The phone's kernel and ramdisk fit; see above. |
+| system | 2,894,069,760 | Holds Android's logical partitions: system, system_ext, product and vendor, 1.32 GB in all. |
 | cache | 2,170,552,320 | Unused by a non-A/B Android 17 image, so it is mounted as `/metadata`. |
 | userdata | 9,961,472,000 | |
 

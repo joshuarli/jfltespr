@@ -12,6 +12,7 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `boot-virtual-x86_64` | The unmodified GrapheneOS emulator product booted headless at 2 GiB, with the checks below |
 | `boot-virtual-armv7` | The 32-bit ARM phone product booted at 2 GiB on QEMU's emulated Cortex-A15, with the same checks |
 | `kernel-jfltespr` | The phone's kernel with its device tree appended, checked against the space below the ramdisk |
+| `build-jfltespr` | The phone's Android images, including a boot image that fits its 10 MiB partition |
 | `probe-virtual-armv7` | The locked kernel booted alone with the kernel and binder probe |
 | `bpf-virtual-armv7` | Android's network BPF programs loaded one by one on the ARMv7 guest |
 | `userspace-virtual-armv7` | Android's ARMv7 linker, C library and shell, built and run on the guest |
@@ -71,7 +72,11 @@ Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB 
 - The run goes through first-boot setup by tapping its buttons, as an owner would, and fails when that does not end on a home screen with Files and Settings. Then it turns the lock screen off, which a slow guest would otherwise show between two checks.
 - `/data` has file-based encryption without the metadata encryption above it, because mainline Linux has no `dm-default-key`.
 
-## The two kernels
+## The phone product
+
+`device/jfltespr` is the product for the SPH-L720 itself. It shares its system half with the virtual phone through `device/common/system.mk`, and differs in the kernel, the partitions, `init` files and hardware services. Nothing has run on a phone, so its images must not be flashed before the checks in the [compatibility report](../compatibility/sph-l720.md) and the owner's approval.
+
+Android's logical partitions live inside the phone's `system` partition, and `cache` and `fota` hold `/metadata` and `/misc`. All drawing is done by the processor, and keys are protected by software only.
 
 `tools/kernel.xsh --board=virt|jfltespr` builds either kernel. `kernel/android-armv7.config` holds what Android needs, and one file per board holds the rest; the build fails when the kernel drops a requested option.
 

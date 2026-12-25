@@ -1,0 +1,26 @@
+prebuilt_etc {
+    name: "fstab.jfltespr",
+    src: "fstab.jfltespr",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "fstab.jfltespr.ramdisk",
+    src: "fstab.jfltespr",
+    filename: "fstab.jfltespr",
+    ramdisk: true,
+}
+
+prebuilt_etc {
+    name: "init.jfltespr.rc",
+    src: "init.jfltespr.rc",
+    sub_dir: "init",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "ueventd.jfltespr.rc",
+    src: "ueventd.jfltespr.rc",
+    filename: "ueventd.rc",
+    vendor: true,
+}

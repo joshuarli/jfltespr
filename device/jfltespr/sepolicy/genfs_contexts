@@ -1,0 +1,2 @@
+genfscon sysfs /devices/platform/soc/12400000.mmc/mmc_host u:object_r:sysfs_devices_block:s0
+genfscon sysfs /devices/platform/soc/12180000.mmc/mmc_host u:object_r:sysfs_net:s0
