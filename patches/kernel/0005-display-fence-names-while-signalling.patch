@@ -1,0 +1,21 @@
+Do not panic when a display fence completes while its name is read
+
+A fence drops its operations when it completes. SurfaceFlinger asks for a
+fence's driver name on every frame, and when the frame completes between the
+lookup and the call, the check here finds no operations and panics. The names
+stay valid, because they belong to the display and not to the fence, and only
+these operations lead here, so the check is not needed.
+
+--- a/drivers/gpu/drm/drm_crtc.c
++++ b/drivers/gpu/drm/drm_crtc.c
+@@ -154,11 +154,8 @@
+ #endif
+ }
+ 
+-static const struct dma_fence_ops drm_crtc_fence_ops;
+-
+ static struct drm_crtc *fence_to_crtc(struct dma_fence *fence)
+ {
+-	BUG_ON(rcu_access_pointer(fence->ops) != &drm_crtc_fence_ops);
+ 	return container_of(fence->extern_lock, struct drm_crtc, fence_lock);
+ }
