@@ -2,9 +2,9 @@
 
 Evidence so far is host and virtual only. Physical work waits for the phone and the owner's approval.
 
-- **F2, first:** examine a 2026 ARMv7 Play services package, then install it and Play Store 52.9.21 as ordinary apps on the ARMv7 guest with the locked GmsCompat. [The compatibility report](docs/compatibility/sph-l720.md) lists what has been checked. Sign-in is owner-only.
-- **V0:** the unmodified product passes at 2 GiB and 4 GiB. Next, add the minimal product: the inventory of excluded packages and services, a build without WebView, and the same checks on it.
-- **ARMv7 phone:** apply the minimal product to it as well. It still carries telephony and other excluded packages, although their hardware is absent.
+- **F2:** examine a 2026 ARMv7 Play services package; the mirrors that list one require a browser check, so the owner has to fetch it. Then repeat the install in [the compatibility report](docs/compatibility/sph-l720.md) with it, on a guest with a network. Sign-in is owner-only.
+- **V0:** the unmodified x86-64 product passes at 2 GiB and 4 GiB. The minimal product exists for ARMv7 only; build the same exclusions for x86-64 if the slow ARMv7 guest holds up work.
+- **Minimal product:** review what `device/virt_arm/packages.txt` still holds. Candidates are ad services, on-device personalization, health data, device lock and the Cuttlefish helper apps. Printing and web app support need a dependency check first.
 - **T1, T2:** compare Siso with Ninja, and check native D8 and Turbine against the JVM versions on every action of a real build. Three D8 inputs and one Turbine action matched byte for byte so far.
 - **F1:** reproduce the Lineage 18.1 build. It needs vendor blobs from an L720 firmware image.
 - **Buildlib, upstream:** library acquisition in `bootstrap/` exits 1 instead of the signal's status when interrupted. Its scripts are copied unchanged, so the fix belongs there.

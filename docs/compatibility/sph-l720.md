@@ -10,7 +10,7 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
 | Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 6.18.71 runs it with three small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
-| Current Google Play packages on ARMv7 | Statically available | A December 2026 Play Store is genuine and complete on ARMv7. The Play services build examined is from 2025. Neither has run, and server acceptance is unverified. |
+| Current Google Play packages on ARMv7 | Run as far as the sign-in page | A December 2026 Play Store and an April 2025 Play services install and run on the emulated phone as ordinary apps. No 2026 Play services build has been examined, and server acceptance is unverified. |
 
 ## What a 32-bit-only phone needed
 
@@ -27,7 +27,7 @@ GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-b
 | SELinux refuses memfds shared between services | `patches/kernel/0002`, a backport from a later mainline release |
 | The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/0003`, which Android's own kernels carry too |
 
-The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's.
+The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, which affects nothing but a capture made from QEMU.
 ## Kernel gates in the network BPF loader
 
 `packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp` exits with an error, and the boot never reaches `bpf.progs_loaded`, when any of these holds:
@@ -114,7 +114,9 @@ There is no `vbmeta` partition or verified-boot support in the donor layout.
 - Play services 25.16.33 (April 2025, version code 251633118) is ARMv7-only and includes `libgmscore.so`. SHA-256 `2d0796edbd2f85aa7f74ff8a578f38b66364bb13a07333e954e834027bbd8ea6`.
 - Both came from the Aptoide mirror with the owner's approval and are kept out of git. Their APK signatures verify, and their signers are the two Google certificates that the locked GrapheneOS `PackageExtInit.java` accepts. Its minimum version for Play services is 21.00, and it sets none for the Play Store.
 - No 2026 ARMv7 Play services package has been examined: the mirrors that list them require a browser check.
-- Nothing here has been installed or run. Whether this Play Store works with Play services that old, and whether Google's servers accept either, is unknown.
+- Both installed over adb on the ARMv7 phone (2 GiB, no network) and stayed ordinary sandboxed apps: `armeabi-v7a`, in SELinux's `untrusted_app` domains, with GrapheneOS's GmsCompat process beside them. Play Store opened its sign-in page and Play services kept its three processes running for four minutes. Neither crashed. Memory was tight during installation: Android killed two idle system apps.
+- To repeat it, install Play services first, then Play Store, with `adb install` on a booted `boot-virtual-armv7` image, and start `com.android.vending`. Compiling Play services took eleven minutes under emulation.
+- Still unknown: whether Google's servers accept either version, and whether sign-in, app downloads and push messages work. Those need a network and the owner's account.
 - GrapheneOS's GmsCompat configuration is versioned against the builds it redistributes, so ARMv7 builds from Google need their own compatibility check.
 
 Account login, store access and updates on ARMv7 are unverified and need the owner's account.

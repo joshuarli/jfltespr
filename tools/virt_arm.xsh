@@ -31,7 +31,7 @@ proc pack() {
 }
 
 ## Boots with MEMORY MiB and CORES vCPUs, `boots` times in all, the first from an empty data partition.
-cli main(memory = 2048, cores = 4, boots = 2, seconds = 1800) {
+cli main(memory = 2048, cores = 4, boots = 2, seconds = 180) {
   let runtime = p"/proc/self/exe".readlink()?
   let library = fp"{e"XSH_MODULE_PATH"?}"
   fp"{place}/home".mkdir()

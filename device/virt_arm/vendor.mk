@@ -24,13 +24,13 @@ $(call inherit-product, device/google/cuttlefish/shared/device.mk)
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml \
     frameworks/native/data/etc/android.hardware.ethernet.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.ethernet.xml \
-    frameworks/native/data/etc/aosp_excluded_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/aosp_excluded_hardware.xml \
-    device/jfltespr/virt_arm/excluded_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/jfltespr_excluded_hardware.xml
+    frameworks/native/data/etc/aosp_excluded_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/aosp_excluded_hardware.xml
 
 PRODUCT_PACKAGES += \
     cuttlefish_phone_overlay_frameworks_base_core \
     fstab.virt_arm \
-    fstab.virt_arm.vendor_ramdisk
+    fstab.virt_arm.vendor_ramdisk \
+    jfltespr_exclusions
 
 # The only network interface is wired; Cuttlefish would rename it for its simulated modem.
 PRODUCT_VENDOR_PROPERTIES += ro.vendor.disable_rename_eth0=true

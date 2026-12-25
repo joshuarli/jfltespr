@@ -8,6 +8,8 @@ let boots = args[2] as Int
 let seconds = args[3] as Int
 const place = p"/run/results"
 const consoles = 20
+## QEMU's monitor. Pipes keep it out of the guest's reach, which a network port would not be.
+const monitor = p"/tmp/monitor"
 let qemu = process.which("qemu-system-arm")?
 let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10)
 let machine = f"{memory} MiB, {cores} vCPU, emulated Cortex-A15"
@@ -43,6 +45,8 @@ proc start(boot: Int) -> Result[ProcessHandle, Error] {
     "-no-reboot",
     "-display",
     "none",
+    "-monitor",
+    f"pipe:{monitor}",
     "-serial",
     f"file:{place}/kernel-{boot}.log",
     "-kernel",
@@ -81,7 +85,7 @@ proc start(boot: Int) -> Result[ProcessHandle, Error] {
 
 ## Connect adb to the guest's network port, which answers late in boot and drops the connection at every power-off. BEGUN is when the guest was started.
 proc attach(begun: Int) -> Result[Unit, Error] {
-  let deadline = begun + seconds * 1000000000
+  let deadline = begun + seconds * device.patience * 1000000000
   while time.monotonic()? < deadline {
     let _ = android.host(device, ["disconnect", device.serial])?
     let _ = android.host(device, ["connect", device.serial])?
@@ -90,15 +94,52 @@ proc attach(begun: Int) -> Result[Unit, Error] {
   }
 }
 
-## Whether composed frames reached the display. Screenshots cannot show it: Android takes them before the composer hands a frame to the kernel.
-proc check_display(boot: Int) {
-  let lines = (run.capture --text grep -a " drmhwc " fp"{place}/logcat-{boot}.log").stdout.lines()
-  let refused = lines |> where "Failed to create AtomicCommitArgs" in .
-  android.report(device, "display", lines.len() > 0 and refused.len() == 0, f"{refused.len()} frames refused, {lines.len()} composer messages")
+## Whether the virtual display shows Android. An Android screenshot cannot tell: it is taken before the composer hands the frame to the kernel. A blank display has one or two colors, and text has many.
+proc check_display() {
+  let picture = fp"{place}/display.ppm"
+  run rm -f $picture
+  fp"{monitor}.in".write(f"screendump {picture}\n")
+  time.sleep(5s)
+  let colors = run.text sh -c "tail -c +16 \"$1\" | od -An -v -tx1 -w3 | sort -u | wc -l" colors $picture
+  android.report(device, "display", colors.trim() as Int >= 16, f"{colors.trim()} colors")
+}
+
+## Whether the running system has exactly the packages the repository lists, and none of the features and services the product excludes.
+proc check_exclusions() {
+  let packages = android.shell(device, "pm list packages | sort")
+  fp"{place}/packages-found.txt".write(f"{packages}\n")
+  let difference = run.capture --text diff /srv/device/virt_arm/packages.txt fp"{place}/packages-found.txt"
+  android.report(device, "packages", difference.status.ok, if difference.status.ok { f"{packages.lines().len()} as listed" } else { difference.stdout })
+  let features = android.shell(device, "pm list features").lines()
+  let excluded = [line.split("\"")[1] for line in p"/srv/device/virt_arm/excluded_hardware.xml".read_lines()? if "<unavailable-feature" in line]
+  let advertised = [name for name in excluded if f"feature:{name}" in features]
+  android.report(device, "excluded features", advertised.is_empty() and excluded.len() > 0 and features.len() > 1, f"{advertised.len()} of {excluded.len()} advertised {advertised.join(" ")}")
+  let processes = android.shell(device, "ps -A -o NAME").lines()
+  let forbidden = ["bluetooth", "camera", "com.android.phone", "gnss", "nfc", "radio", "rild", "uwb"]
+  let running = [name for name in processes if [word for word in forbidden if word in name.lower()].len() > 0]
+  android.report(
+    device,
+    "excluded services",
+    running.is_empty() and "system_server" in processes.join(" "),
+    f"{running.len()} of {processes.len()} processes {running.join(" ")}",
+  )
+}
+
+proc cold_boot(number: Int) {
+  let from = time.monotonic()?
+  let guest = start(number)?
+  defer guest.cancel()
+  attach(from)
+  if android.booted(device, f"cold boot {number}", from, seconds, machine)? {
+    android.check_launch(device, f"launch after boot {number}", 2, number)
+  }
+  android.power_off(device, guest)
 }
 
 place.mkdir()
 fp"{place}/checks.txt".write("")
+run rm -f fp"{monitor}.in" fp"{monitor}.out"
+run mkfifo fp"{monitor}.in" fp"{monitor}.out"
 let begun = time.monotonic()?
 let first = start(1)?
 defer first.cancel()
@@ -114,19 +155,12 @@ let _ = android.shell(
   "svc power stayon true; locksettings set-disabled true; settings put global device_provisioned 1; settings put secure user_setup_complete 1; pm disable-user --user 0 app.grapheneos.setupwizard; input keyevent KEYCODE_HOME",
 )
 android.check_system(device, memory)
-check_display(1)
+check_display()
+check_exclusions()
 android.check_app_lifecycle(device)
 android.records(device)
 android.power_off(device, first)
 
-for number in range(2, boots + 1) {
-  let from = time.monotonic()?
-  let guest = start(number)?
-  attach(from)
-  if android.booted(device, f"cold boot {number}", from, seconds, machine)? {
-    android.check_launch(device, f"launch after boot {number}", 2, number)
-  }
-  android.power_off(device, guest)
-}
+for number in range(2, boots + 1) { cold_boot(number) }
 
 exit 1 unless android.failures(device)? == 0
