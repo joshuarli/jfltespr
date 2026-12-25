@@ -37,6 +37,12 @@ The complete emulator product builds and boots from that graph with eight jobs i
 
 The classic Ninja executor is selected because Siso, the tree's default, holds 4.3 GB for this product and leaves little room for compilers.
 
+## Native build tools
+
+`patches/build` makes Soong run D8 and Turbine as the native programs `native-tools` compiles. Their output is byte-identical to the JVM versions' on every such action of the emulator product: 537 Turbine headers and 140 D8 runs. All together, native Turbine took 23 CPU seconds instead of 390 and native D8 took 211 instead of 740; both used less memory. This is one run on a busy host, with the JVM started for each action as Soong does. R8, and Turbine with annotation processors, still run on the JVM and are not compared.
+
+After a change to either tool, repeat the comparison with `tools/native/compare.py`, in the build container and from the root of the tree. It reads the output of `ninja -t commands` for a graph made without `patches/build/0002`, whose outputs must still exist.
+
 ## The emulator
 
 `tools/emulator.xsh` packs a Soong build into the files the emulator reads, because only Make has rules for that, and boots it under KVM in a container with no network. It checks the launcher, Settings, key input, enforcing SELinux, guest networking, install, update, refused downgrade, uninstall and reinstall of the fixture app, the app's sandbox, and repeated cold boots. `--memory` and `--boots` change the defaults. Logs, a screenshot and the guest's records go to `emulator/results` in the cache.
