@@ -28,7 +28,7 @@ GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-b
 | The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/0002`, which Android's own kernels carry too |
 | `netd` aborts because BPF programs cannot store per-socket data: in Linux 7.2, unlike 6.18, that storage uses an allocator that refuses processors without a double-width compare-and-swap | `patches/kernel/0003` lets it refuse only inside non-maskable interrupts, the one case it guards against |
 | Android cannot put apps in its foreground and background processor groups, so all compete equally | `patches/kernel/0004`, which Android's own kernels carry too |
-| The kernel panics after about half an hour, when an app asks for the state of a display fence that is just being signalled | `patches/kernel/0005` removes that assertion |
+| The kernel panics after about half an hour, when an app asks for the state of a display fence that is just being signalled | `patches/kernel/0005` lets the assertion there accept a finished fence |
 | The image check knows no kernel newer than 6.18 | `0007` skips the kernel part of that check on 32-bit products |
 
 Three more patches come from the minimal product, not from the processor. GrapheneOS's setup wizard assumes a backup app (`0006`) and a fingerprint or face sensor (`0008`), and it treats skipping the screen lock as going back (`0009`). `0005` hides the wallpaper entry when no picker is installed.
