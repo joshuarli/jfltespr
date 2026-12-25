@@ -11,7 +11,7 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 | Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 7.2, the base of the mainline Galaxy S4 work, runs it with five small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
 | A kernel for this phone | Builds, never run | The same tree has drivers for the display, touchscreen, Wi-Fi, audio and charging, reported working on the GT-I9505. An SPH-L720 device tree and a 7 MB image come out of it. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
-| Current Google Play packages on ARMv7 | Run as far as the sign-in page | A December 2026 Play Store and a spring 2025 Play services install and run on the emulated phone as ordinary apps. No 2026 Play services build has been examined, and server acceptance is unverified. |
+| Current Google Play packages on ARMv7 | Reach Google's servers; sign-in needs another Play services build | On an emulated phone with a network, Google's check-in server accepted the phone, and the Play Store opened its sign-in page. The only phone build of Play services at hand lacks a part that Android 15 and later need, so sign-in stops before asking for an account. That cause is inferred from the logs. |
 
 ## What a 32-bit-only phone needed
 
@@ -56,9 +56,9 @@ GrapheneOS also expects its own SELinux kernel flags (`SELinuxFlags.kernelSuppor
 
 ### What happens without the checks
 
-The loader also rejects any program that the kernel could not compile to machine code. The 32-bit Arm JIT in Linux 6.18 has no support for atomic operations or function references, and Android's traffic accounting, tethering and IPv4-over-IPv6 programs use them.
+The loader also rejects any program that the kernel could not compile to machine code. The 32-bit Arm JIT, in Linux 6.18 and 7.2 alike, has no support for atomic operations or function references, and Android's traffic accounting, tethering and IPv4-over-IPv6 programs use them.
 
-`make bpf-virtual-armv7` compiles Android's programs with the locked compiler and loads each one on the 6.18.71 guest:
+`make bpf-virtual-armv7` compiles Android's programs with the locked compiler and loads each one on the Linux 7.2 guest. Linux 6.18 gave the same counts:
 
 | Objects | Programs | JIT only | JIT with interpreter |
 | --- | --- | --- | --- |
@@ -131,13 +131,16 @@ There is no `vbmeta` partition or verified-boot support in the donor layout.
 - Play services 26.40.32 as redistributed by GrapheneOS (264032035) lists `armeabi-v7a` but has no ARMv7 `libgmscore.so`, so it cannot serve a 32-bit-only device. GrapheneOS's Play Store packages are 64-bit only.
 - Third-party listings show Google still publishing ARMv7-only Play services: variant 190300, Android 12 or later, up to 26.49.65 on 2026-12-17.
 - Play Store 52.9.21 (December 2026, version code 85292100) is a single APK with native code for four architectures. Its nine ARMv7 libraries are all ELF32 Arm and match the arm64 set by name. SHA-256 `444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2`.
-- Play services 25.18.33 (2025, version code 251833000, variant 040300) is the newest ARMv7 phone build the mirror could serve. It includes `libgmscore.so`. SHA-256 `23373e4c9cdb842e16475e61f517683d11daba4fd777e18e6ed7f98feee8952d`.
+- Play services 25.18.33 (2025, version code 251833000, variant 040300) is the newest ARMv7 phone build the mirror could serve. It includes `libgmscore.so` but is made for older Android versions and cannot sign in on Android 17; see below. SHA-256 `23373e4c9cdb842e16475e61f517683d11daba4fd777e18e6ed7f98feee8952d`.
 - Play services 25.16.33 (variant 180306), used in earlier runs, is Google's Android TV build. It installs and runs, but its sign-in screen crashes on a television-only layout. Check that a package does not require `android.software.leanback` before using it.
 - All three came from the Aptoide mirror with the owner's approval and are kept out of git. Their APK signatures verify, and their signers are Google certificates that the locked GrapheneOS `PackageExtInit.java` accepts. Its minimum version for Play services is 21.00, and it sets none for the Play Store.
 - No 2026 ARMv7 Play services package has been examined: the mirrors that list them require a browser check.
 - Both installed over adb on the ARMv7 phone (2 GiB, no network) and stayed ordinary sandboxed apps: `armeabi-v7a`, in SELinux's `untrusted_app` domains, with GrapheneOS's GmsCompat process beside them. Play Store opened its sign-in page and Play services kept its three processes running for four minutes. Neither crashed. Memory was tight during installation: Android killed idle system apps. The minimal product gives the same result. Right after a boot the store can exit at launch, because GrapheneOS stops it when its helper app does not answer in time; the emulated phone is that slow while it is still busy starting.
 - To repeat it, install Play services first, then Play Store, with `adb install` on a booted `boot-virtual-armv7` image, and start `com.android.vending`. Compiling Play services took eleven minutes under emulation.
-- Still unknown: whether Google's servers accept either version, and whether sign-in, app downloads and push messages work. Those need a network and the owner's account.
+- With a network, on Linux 7.2: check-in returned 647 settings from Google, and the store showed its sign-in page. Tapping "Sign in" shows "Checking info", and after a few minutes "There was a problem communicating with Google servers".
+- The most likely cause is the package, not the network. Since Android 15, Play services itself must provide the phone's Android ID to other apps (`GservicesProvider`, authority `com.google.android.gsf.gservices`). The 040300 variant leaves that to the old Services Framework package, whose provider GrapheneOS ignores on purpose. The store then logs Android ID 0, and Play services reports check-in as failed just before the error. Google's servers also answered one of its key requests with HTTP 400, which was not explained. The 180306 television build and GrapheneOS's 26.40.32 both declare the provider, so a phone build for Android 12 or later, variant 190300, should too. Check for it in the manifest first.
+- The 040300 variant also needed two app compatibility rules switched off to run at all: `DYNAMIC_RECEIVER_EXPLICIT_EXPORT_REQUIRED`, or it crashes, and `218865702` (read-only code files), or DroidGuard, Google's device check, cannot load. This was done only on the trial phone and is not part of any product. A build for newer Android should need neither.
+- Still unknown: whether Google accepts a sign-in from this phone, and whether app downloads and push messages work. Those need that package and the owner's account.
 - GrapheneOS's GmsCompat configuration is versioned against the builds it redistributes, so ARMv7 builds from Google need their own compatibility check.
 
 Account login, store access and updates on ARMv7 are unverified and need the owner's account.
@@ -146,4 +149,4 @@ Account login, store access and updates on ARMv7 are unverified and need the own
 
 Go for the framework. Both discriminating experiments passed on an emulated CPU: the BPF programs load, and Android 17 boots to the launcher and runs apps in 32 bits at 2 GiB. Android 15 is no longer needed as a fallback for the framework.
 
-The device kernel and its drivers are now the main risk. A mainline kernel for this phone needs display, touch, Wi-Fi, audio and power management, and none of that has been tried. The virtual phone uses software rendering and says nothing about speed on the Snapdragon 600.
+The device kernel and its drivers are now the main risk. The kernel for this phone builds with drivers for display, touch, Wi-Fi, audio and charging, but none has run on an SPH-L720. The virtual phone uses software rendering and says nothing about speed on the Snapdragon 600.

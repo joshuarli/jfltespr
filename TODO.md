@@ -2,7 +2,7 @@
 
 Evidence so far is host and virtual only. Physical work waits for the phone and the owner's approval.
 
-- **F2:** examine a 2026 ARMv7 Play services package; the mirrors that list one require a browser check, so the owner has to fetch it. Then repeat the install in [the compatibility report](docs/compatibility/sph-l720.md) with it, on a guest with a network. Sign-in is owner-only.
+- **F2:** get an ARMv7 phone build of Play services for Android 12 or later (variant 190300, for example 26.49.65). Sign-in fails with the build at hand, most likely because it lacks a provider Android 17 needs; see [the compatibility report](docs/compatibility/sph-l720.md). The mirrors that list one require a browser check, so the owner has to fetch it. Verify its signature, look for `GservicesProvider` in its manifest, put it at `play/mirror/gms-VERSION/base.apk` in the cache and start `virt_arm.xsh --play --fresh`. The owner signs in on its screen.
 - **V0:** the unmodified x86-64 product passes at 2 GiB and 4 GiB. The minimal product exists for ARMv7 only; build the same exclusions for x86-64 if the slow ARMv7 guest holds up work.
 - **Home screen:** Play Store cannot be placed there at first boot, because the launcher drops icons of apps that are not installed yet. Swiping up did not open the app list on the slow ARMv7 guest, but the home screen menu does; try the swipe on a fast guest or the phone.
 - **T1:** compare Siso with Ninja.
