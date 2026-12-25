@@ -94,14 +94,22 @@ proc attach(begun: Int) -> Result[Unit, Error] {
   }
 }
 
-## Whether the virtual display shows Android. An Android screenshot cannot tell: it is taken before the composer hands the frame to the kernel. A blank display has one or two colors, and text has many.
-proc check_display() {
-  let picture = fp"{place}/display.ppm"
-  run rm -f $picture
-  fp"{monitor}.in".write(f"screendump {picture}\n")
+## The virtual display's picture, saved as NAME, and its number of colors. A blank display has one or two, and text has many.
+proc picture(name: Str) -> Result[Int, Error] {
+  let target = fp"{place}/{name}.ppm"
+  run rm -f $target
+  fp"{monitor}.in".write(f"screendump {target}\n")
   time.sleep(5s)
-  let colors = run.text sh -c "tail -c +16 \"$1\" | od -An -v -tx1 -w3 | sort -u | wc -l" colors $picture
-  android.report(device, "display", colors.trim() as Int >= 16, f"{colors.trim()} colors")
+  (run.text sh -c "tail -c +17 \"$1\" | od -An -v -tx1 -w3 | sort -u | wc -l" colors $target).trim() as Int
+}
+
+## Whether the virtual display follows Android. An Android screenshot cannot tell: it is taken before the composer hands the frame to the kernel.
+proc check_display() {
+  let home = picture("display-home")?
+  let _ = android.shell(device, "am start -W -a android.settings.SETTINGS")
+  let settings = picture("display-settings")?
+  let same = run.status cmp -s fp"{place}/display-home.ppm" fp"{place}/display-settings.ppm"
+  android.report(device, "display", home >= 16 and settings >= 16 and ! same.ok, f"{home} colors at home, {settings} in Settings")
 }
 
 ## Whether the running system has exactly the packages the repository lists, and none of the features and services the product excludes.
@@ -123,17 +131,6 @@ proc check_exclusions() {
     running.is_empty() and "system_server" in processes.join(" "),
     f"{running.len()} of {processes.len()} processes {running.join(" ")}",
   )
-}
-
-proc cold_boot(number: Int) {
-  let from = time.monotonic()?
-  let guest = start(number)?
-  defer guest.cancel()
-  attach(from)
-  if android.booted(device, f"cold boot {number}", from, seconds, machine)? {
-    android.check_launch(device, f"launch after boot {number}", 2, number)
-  }
-  android.power_off(device, guest)
 }
 
 place.mkdir()
@@ -161,6 +158,15 @@ android.check_app_lifecycle(device)
 android.records(device)
 android.power_off(device, first)
 
-for number in range(2, boots + 1) { cold_boot(number) }
+for number in range(2, boots + 1) {
+  let from = time.monotonic()?
+  let guest = start(number)?
+  defer guest.cancel()
+  attach(from)
+  if android.booted(device, f"cold boot {number}", from, seconds, machine)? {
+    android.check_launch(device, f"launch after boot {number}", 2, number)
+  }
+  android.power_off(device, guest)
+}
 
 exit 1 unless android.failures(device)? == 0

@@ -27,7 +27,7 @@ GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-b
 | SELinux refuses memfds shared between services | `patches/kernel/0002`, a backport from a later mainline release |
 | The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/0003`, which Android's own kernels carry too |
 
-The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, which affects nothing but a capture made from QEMU.
+The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, so pictures taken from QEMU have wrong colors and Android's own screenshots do not.
 ## Kernel gates in the network BPF loader
 
 `packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp` exits with an error, and the boot never reaches `bpf.progs_loaded`, when any of these holds:
@@ -114,7 +114,7 @@ There is no `vbmeta` partition or verified-boot support in the donor layout.
 - Play services 25.16.33 (April 2025, version code 251633118) is ARMv7-only and includes `libgmscore.so`. SHA-256 `2d0796edbd2f85aa7f74ff8a578f38b66364bb13a07333e954e834027bbd8ea6`.
 - Both came from the Aptoide mirror with the owner's approval and are kept out of git. Their APK signatures verify, and their signers are the two Google certificates that the locked GrapheneOS `PackageExtInit.java` accepts. Its minimum version for Play services is 21.00, and it sets none for the Play Store.
 - No 2026 ARMv7 Play services package has been examined: the mirrors that list them require a browser check.
-- Both installed over adb on the ARMv7 phone (2 GiB, no network) and stayed ordinary sandboxed apps: `armeabi-v7a`, in SELinux's `untrusted_app` domains, with GrapheneOS's GmsCompat process beside them. Play Store opened its sign-in page and Play services kept its three processes running for four minutes. Neither crashed. Memory was tight during installation: Android killed two idle system apps.
+- Both installed over adb on the ARMv7 phone (2 GiB, no network) and stayed ordinary sandboxed apps: `armeabi-v7a`, in SELinux's `untrusted_app` domains, with GrapheneOS's GmsCompat process beside them. Play Store opened its sign-in page and Play services kept its three processes running for four minutes. Neither crashed. Memory was tight during installation: Android killed idle system apps. The minimal product gives the same result. Right after a boot the store can exit at launch, because GrapheneOS stops it when its helper app does not answer in time; the emulated phone is that slow while it is still busy starting.
 - To repeat it, install Play services first, then Play Store, with `adb install` on a booted `boot-virtual-armv7` image, and start `com.android.vending`. Compiling Play services took eleven minutes under emulation.
 - Still unknown: whether Google's servers accept either version, and whether sign-in, app downloads and push messages work. Those need a network and the owner's account.
 - GrapheneOS's GmsCompat configuration is versioned against the builds it redistributes, so ARMv7 builds from Google need their own compatibility check.

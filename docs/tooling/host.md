@@ -52,13 +52,13 @@ The UWB service restarts in a loop because the emulator has no UWB device.
 
 ## The ARMv7 phone
 
-`device/virt_arm` is a 32-bit phone built on Cuttlefish's vendor side, without radio, Bluetooth, GNSS, camera, NFC and UWB hardware. `tools/virt_arm.xsh` packs its images into one disk with a verified-boot chain and boots it with the mainline kernel. The checks are the emulator's, plus one that the virtual display shows a picture, which an Android screenshot cannot prove. Results go to `virt-arm/results` in the cache.
+`device/virt_arm` is a 32-bit phone built on Cuttlefish's vendor side, without radio, Bluetooth, GNSS, camera, NFC and UWB hardware. `tools/virt_arm.xsh` packs its images into one disk with a verified-boot chain and boots it with the mainline kernel. The checks are the emulator's, plus one that the virtual display shows a picture and changes with the app, which an Android screenshot cannot prove. Results go to `virt-arm/results` in the cache.
 
 The processor is emulated, not virtualized, so it is slow: on a busy host first boots took 6 to 14 minutes and cold boots 4 to 6. Its timings say nothing about the phone.
 
 The product is minimal and has no WebView. The `jfltespr_exclusions` module in `device/virt_arm/Android.bp` names every package left out; installing it keeps them out of the images. That removes calls, messages, camera and NFC payment services, the gallery, calendar, contacts, clock, backup and the other optional apps: 111 packages remain of 152. `device/virt_arm/packages.txt` lists what remains, and the run fails when the phone differs from it, advertises an excluded feature or runs an excluded service.
 
-Some excluded names stay as unused code. The Bluetooth, NFC and UWB modules hold classes that Android loads at startup, and the call and message databases answer system queries. None of their services run.
+Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB modules hold classes that Android loads at startup, and the call and message databases answer system queries. The run checks that no Bluetooth, camera, GNSS, NFC, radio or UWB process exists.
 
 - `androidboot.force_normal_boot` is set because the vendor ramdisk also holds recovery, which would start instead.
 - Before the checks, `tools/vm/virt_arm.xsh` marks setup as done and turns the lock screen off. Both would cover the home screen.
