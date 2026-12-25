@@ -12,10 +12,9 @@
     "clang": "clang-r596125"
   },
   "kernel": {
-    "version": "6.18.71",
-    "url": "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.71.tar.xz",
-    "sha256": "d11c81147c62c5e79497a5b21c53e157cc76ffca768b677f52d8433664896536",
-    "signer": "647F28654894E3BD457199BE38DBBDC86092693E",
+    "version": "7.2.0",
+    "url": "https://github.com/apq8064-mainline/linux",
+    "commit": "3faa6e7228a2cece06236a16a1999141c1df809a",
     "build_timestamp": "@1797984000"
   },
   "graalvm": {

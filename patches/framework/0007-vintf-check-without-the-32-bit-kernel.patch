@@ -1,0 +1,31 @@
+Check a 32-bit device's services without its kernel version
+
+Android's compatibility matrix lists the releases of its own kernels, which
+are 64-bit only. A mainline release that is not among them fails the check
+for the whole device. The kernel build and the ARMv7 probes check the
+options Android needs instead.
+
+diff --git a/build/soong/filesystem/android_device.go b/build/soong/filesystem/android_device.go
+index 64b1252..f2ea562 100644
+--- a/build/soong/filesystem/android_device.go
++++ b/build/soong/filesystem/android_device.go
+@@ -2510,7 +2510,9 @@ func (a *androidDevice) createMonolithicVintfCompatibleLog(ctx android.ModuleCon
+ 	var additionalArgs string
+ 	// Track optional kernel files to mount them inside the sandbox if the --kernel flag is used.
+ 	var kernelPaths android.Paths
+-	if a.kernelVersion != nil && a.kernelConfig != nil {
++	// Android lists no kernel for 32-bit devices, so there is no entry to compare theirs with.
++	checkKernel := a.kernelVersion != nil && a.kernelConfig != nil && ctx.Config().Android64()
++	if checkKernel {
+ 		additionalArgs += fmt.Sprintf(
+ 			" --kernel %s:%s ",
+ 			a.kernelVersion.String(),
+@@ -2524,7 +2526,7 @@ func (a *androidDevice) createMonolithicVintfCompatibleLog(ctx android.ModuleCon
+ 	)
+ 
+ 	// TODO: Handle devices that set PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS to false.
+-	if a.kernelVersion != nil {
++	if checkKernel {
+ 		builder.Command().Textf("echo -n -e PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS=true >> %s", checkVintfLog)
+ 	}
+ 	builder.Command().Textf("echo -n -e 'Args: \\n  ' >> %s", checkVintfLog)

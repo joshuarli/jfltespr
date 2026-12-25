@@ -14,7 +14,7 @@ type Android = {
   build_datetime: Str,
 }
 
-type Kernel = {version: Str, url: Str, sha256: Str, signer: Str, build_timestamp: Str}
+type Kernel = {version: Str, url: Str, commit: Str, build_timestamp: Str}
 
 type Archive = {url: Str, sha256: Str}
 
@@ -40,6 +40,22 @@ export proc lock(root: Path) [fs, error] -> Result[Lock, Error] {
 export proc cache() [env, error] -> Result[Path, Error] {
   if let Ok(chosen) = e"JFLTESPR_CACHE" { return Ok(fp"{chosen}") }
   fp"{e"HOME"?}/.cache/jfltespr"
+}
+
+## Check out COMMIT of the git repository at URL as DEST. Does nothing when DEST is at COMMIT already, so changes made on top of it stay.
+export proc checked_out(url: Str, commit: Str, dest: Path) [fs, process, error] -> Result[Unit, Error] {
+  if dest.exists() {
+    let head = run.text git -C $dest rev-parse HEAD
+    return when head.trim() == commit
+  }
+
+  let partial = fp"{dest}.partial"
+  run rm -rf -- $partial
+  run git init --quiet $partial
+  run git -C $partial fetch --quiet --depth=1 $url $commit
+  run git -C $partial checkout --quiet --detach FETCH_HEAD
+  run rm -rf -- $dest
+  run mv $partial $dest
 }
 
 ## Download the archive at URL, check its SHA-256, and unpack it without its top directory as DEST. Does nothing when DEST exists.

@@ -1,0 +1,27 @@
+Let BPF programs keep per-socket data on 32-bit ARM
+
+BPF local storage allocates with kmalloc_nolock(), which always fails on
+processors without a double-width compare-and-swap. Android's per-socket
+network data then never exists, netd fails its own start-up check, and the
+phone reboots before the framework starts. The refusal guards a lock that is
+only held with interrupts disabled, so nothing but a non-maskable interrupt can
+find it taken on its own processor.
+
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -5395,11 +5395,11 @@
+ 	s = kmalloc_slab(size, NULL, gfp_flags, PASS_TOKEN_PARAM(token),
+ 			 ac->alloc_flags);
+ 
+-	if (!(s->flags & __CMPXCHG_DOUBLE) && !kmem_cache_debug(s))
++	if (!(s->flags & __CMPXCHG_DOUBLE) && !kmem_cache_debug(s) && in_nmi())
+ 		/*
+-		 * kmalloc_nolock() is not supported on architectures that
+-		 * don't implement cmpxchg16b and thus need slab_lock()
+-		 * which could be preempted by a nmi.
++		 * Architectures that don't implement cmpxchg16b need
++		 * slab_lock(), which is taken with interrupts disabled and so
++		 * can only be preempted by a nmi.
+ 		 * But debug caches don't use that and only rely on
+ 		 * kmem_cache_node->list_lock, so kmalloc_nolock() can attempt
+ 		 * to allocate from debug caches by

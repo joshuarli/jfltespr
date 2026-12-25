@@ -50,7 +50,7 @@ test the_budget_wraps_the_command_only_where_the_host_has_one {
 test the_committed_lock_is_valid { |ctx|
   let lock = host.lock(ctx.file.parent().parent().parent())?
   assert lock.android.commit.byte_len() == 40
-  assert lock.kernel.sha256.byte_len() == 64
+  assert lock.kernel.commit.byte_len() == 40
 }
 
 test a_failing_command_reports_the_end_of_its_log { |ctx|

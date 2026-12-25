@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include "qcom-apq8064-samsung-jflte.dts"
+
+/ {
+	model = "Samsung Galaxy S4 (SPH-L720)";
+	compatible = "samsung,jfltespr", "samsung,jflte", "qcom,apq8064";
+};
+
+/delete-node/ &camss;
+/delete-node/ &m10mo;
+/delete-node/ &pm8917_l35;
+
+&max77693 {
+	/delete-node/ led;
+};
+
+&gsbi4_i2c {
+	pinctrl-names = "default";
+	/delete-property/ pinctrl-1;
+};
+
+&gsbi5 {
+	status = "disabled";
+};
+
+&gsbi5_spi {
+	status = "disabled";
+	/delete-node/ spidev@0;
+};
+
+&gsbi6 {
+	status = "disabled";
+};
+
+&gsbi6_serial {
+	status = "disabled";
+	/delete-node/ bluetooth;
+};
+
+&vidc {
+	status = "disabled";
+};
+
+&vidc_pd {
+	status = "disabled";
+};
+
+&vidc_iommu_a {
+	status = "disabled";
+};
+
+&vidc_iommu_b {
+	status = "disabled";
+};
