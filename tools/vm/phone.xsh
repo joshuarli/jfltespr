@@ -3,8 +3,8 @@
 use android
 
 const consoles = 20
-## QEMU's monitor. Pipes keep it out of the guest's reach, which a network port would not be.
-export const monitor = p"/tmp/monitor"
+## QEMU's monitor. Pipes keep it out of the guest's reach, which a network port would not be. They are in the phone's own directory, because all containers share `/tmp`.
+export const monitor = p"/run/monitor"
 
 ## The guest's memory in MiB, its vCPUs, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
 export type Phone = {memory: Int, cores: Int, device: android.Device, seconds: Int}

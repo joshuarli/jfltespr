@@ -1,7 +1,7 @@
 """Runs every Turbine header and plain D8 action of a built Ninja graph through the JVM and the native tool.
 
-Run it from the root of the Android tree.
-Prints a summary per tool; exits 1 when an output differs or a tool fails.
+Run it from the root of the Android tree, for example: compare.py /work/commands.txt /work/native 8
+Prints a summary per tool; exits 1 when an output differs or a tool fails. Ctrl-C drops the actions not yet started.
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ def execute(argv: list[str], makes_directory: bool) -> Run:
         if status:
             with open(log, encoding="utf-8", errors="replace") as text:
                 raise RuntimeError(f"{argv[0]} failed: {text.read(1500)}")
-        if not os.path.exists(output):
+        if not (os.listdir(output) if makes_directory else os.path.exists(output)):
             raise RuntimeError(f"{argv[0]} wrote no output")
         return Run(digest(output), usage.ru_utime + usage.ru_stime, usage.ru_maxrss // 1024)
 
@@ -116,16 +116,20 @@ def main() -> int:
     problems: list[str] = []
     with concurrent.futures.ThreadPoolExecutor(chosen.jobs) as pool:
         futures = {pool.submit(compare, action): action for action in actions}
-        for future in concurrent.futures.as_completed(futures):
-            action = futures[future]
-            try:
-                jvm, native = future.result()
-            except RuntimeError as error:
-                problems.append(f"{action.tool}: {error}")
-                continue
-            runs[action.tool].append((jvm, native))
-            if jvm.digest != native.digest:
-                problems.append(f"{action.tool} output differs: {' '.join(action.native)[:1500]}")
+        try:
+            for future in concurrent.futures.as_completed(futures):
+                action = futures[future]
+                try:
+                    jvm, native = future.result()
+                except RuntimeError as error:
+                    problems.append(f"{action.tool}: {error}")
+                    continue
+                runs[action.tool].append((jvm, native))
+                if jvm.digest != native.digest:
+                    problems.append(f"{action.tool} output differs: {' '.join(action.native)[:1500]}")
+        except KeyboardInterrupt:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
     for tool, pairs in runs.items():
         for label, side in (("JVM", 0), ("native", 1)):
             cpu = sum(pair[side].cpu_seconds for pair in pairs)

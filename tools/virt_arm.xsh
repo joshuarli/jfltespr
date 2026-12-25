@@ -48,7 +48,7 @@ proc guest_box(place: Path, network: Bool, binds: List[host.Bind]) -> Result[hos
       HOME: "/run/home",
       XSH_MODULE_PATH: "/mnt",
       # The guest reaches every TCP port of the container's loopback through QEMU, and adb's server obeys anyone who connects.
-      ADB_SERVER_SOCKET: "localfilesystem:/tmp/adb",
+      ADB_SERVER_SOCKET: "localfilesystem:/run/adb",
     },
     cwd: "/run",
     network:,

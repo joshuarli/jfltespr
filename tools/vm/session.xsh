@@ -31,7 +31,8 @@ for {name, directory} in packages {
 let _ = android.shell(device, "settings put system mouse_pointer_acceleration_enabled 0; settings put system pointer_speed -7")
 # Any app on the phone could use its open adb port. This lasts until the next boot.
 let _ = android.shell(device, "su 0 setprop ctl.stop adbd")
-android.report(device, "adb closed", android.shell(device, "echo open") != "open", "the phone is ready")
+let probe = android.shell(device, "echo open")
+android.report(device, "adb closed", "device offline" in probe or "not found" in probe, probe)
 
 while process.wait_timeout([machine], timeout: 1h)? == null { print "still running" }
 exit 1 unless android.failures(device)? == 0
