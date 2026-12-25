@@ -1,0 +1,18 @@
+Report a skipped screen lock to the setup wizard
+
+The skip button closes the screen lock page without a result, which the wizard
+takes for the back button, so setup returns to the step before. Phones with a
+biometric sensor skip on another page, which does report it.
+
+diff --git a/packages/apps/Settings/src/com/android/settings/password/SetupChooseLockGeneric.java b/packages/apps/Settings/src/com/android/settings/password/SetupChooseLockGeneric.java
+index b8ca641..edb1b2e 100644
+--- a/packages/apps/Settings/src/com/android/settings/password/SetupChooseLockGeneric.java
++++ b/packages/apps/Settings/src/com/android/settings/password/SetupChooseLockGeneric.java
+@@ -239,6 +239,7 @@ public class SetupChooseLockGeneric extends ChooseLockGeneric {
+                     public void onPositiveButtonClicked() {
+                         addOnboardingAction(OnboardingAction.ACTION_SKIP_DIALOG_SKIP_VALUE);
+                         uploadMetrics(RESULT_SKIP, true /* addScreenInfo */);
++                        requireActivity().setResult(RESULT_SKIP);
+                         requireActivity().finish();
+                     }
+ 

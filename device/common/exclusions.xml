@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <unavailable-feature name="android.hardware.bluetooth" />
+    <unavailable-feature name="android.hardware.bluetooth_le" />
+    <unavailable-feature name="android.hardware.camera" />
+    <unavailable-feature name="android.hardware.location.gps" />
+    <unavailable-feature name="android.hardware.nfc" />
+    <unavailable-feature name="android.hardware.telephony" />
+    <unavailable-feature name="android.software.backup" />
+    <unavailable-feature name="android.software.device_lock" />
+    <unavailable-feature name="android.software.print" />
+    <unavailable-feature name="android.software.webview" />
+
+    <!-- These apps ship inside modules whose libraries every app loads at boot, so the module stays and only the app is left uninstalled. -->
+    <install-in-user-type package="com.android.adservices.api">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.bluetooth">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.devicelockcontroller">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.federatedcompute.services">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.health.connect.backuprestore">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.healthconnect.controller">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.nfc">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.ondevicepersonalization.services">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.uwb.resources">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.webapp.service">
+        <do-not-install-in user-type="SYSTEM" />
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="PROFILE" />
+    </install-in-user-type>
+</permissions>

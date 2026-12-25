@@ -141,19 +141,25 @@ proc apply_patches(target: Target) {
   }
 }
 
+## The directories that make up the product in DEVICE, with the kernel built for BOARD.
+pure product_binds(device: Str, board: Str) -> List[host.Bind] {
+  let inside = "/work/grapheneos/device/jfltespr"
+  [
+    host.Bind(source: fp"{root}/device/common", path: f"{inside}/common", writable: false),
+    host.Bind(source: fp"{root}/device/{device}", path: f"{inside}/{device}", writable: false),
+    host.Bind(source: fp"{cache}/kernel/out-{board}/arch/arm/boot", path: f"{inside}/kernel", writable: false),
+  ]
+}
+
 ## Build MODULES. Soong analyzes the product's packages, MODULES and what those need.
 ## `droid` stands for the product's packages. Without it Soong leaves every package that nothing else names out of the images, and reports no error.
 proc soong(target: Target, modules: List[Str]) {
   let out = fp"{cache}/out/{target}"
   out.mkdir()
   fp"{tree}/out".mkdir()
-  let kernel = fp"{cache}/kernel/out-virt/arch/arm/boot"
   let devices = match target {
     VirtualX86 => []
-    VirtualArm => [
-      host.Bind(source: fp"{root}/device/virt_arm", path: "/work/grapheneos/device/jfltespr/virt_arm", writable: false),
-      host.Bind(source: kernel, path: "/work/grapheneos/device/jfltespr/kernel", writable: false),
-    ]
+    VirtualArm => product_binds("virt_arm", "virt")
   }
   let environment: Map[Str] = {
     BUILD_DATETIME: lock.android.build_datetime,

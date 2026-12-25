@@ -11,6 +11,7 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `build-virtual-x86_64`, `build-virtual-armv7` | Android images for the emulator and for 32-bit ARM |
 | `boot-virtual-x86_64` | The unmodified GrapheneOS emulator product booted headless at 2 GiB, with the checks below |
 | `boot-virtual-armv7` | The 32-bit ARM phone product booted at 2 GiB on QEMU's emulated Cortex-A15, with the same checks |
+| `kernel-jfltespr` | The phone's kernel with its device tree appended, checked against the space below the ramdisk |
 | `probe-virtual-armv7` | The locked kernel booted alone with the kernel and binder probe |
 | `bpf-virtual-armv7` | Android's network BPF programs loaded one by one on the ARMv7 guest |
 | `userspace-virtual-armv7` | Android's ARMv7 linker, C library and shell, built and run on the guest |
@@ -29,7 +30,7 @@ Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CAC
 
 ## Isolation and memory
 
-Builds run in `bwrap` on the pinned root filesystem with a cleared environment. Among the build containers only `sync` has network access; the kernel source and GraalVM are fetched on the host and checked against the lock first. The repository is mounted read-only, except for `apk`, which may write its output there. On a host with `agent-admit`, each heavy command runs in its own memory budget and waits for room.
+Builds run in `bwrap` on the pinned root filesystem with a cleared environment. Among the build containers only `sync` has network access; the kernel sources and GraalVM are fetched on the host and checked against the lock first. The repository is mounted read-only, except for `apk`, which may write its output there. On a host with `agent-admit`, each heavy command runs in its own memory budget and waits for room.
 
 Soong normally analyzes every module in the tree. For the emulator product that took 188 s and a 17 GiB budget, and produced 177,488 actions. `SOONG_PARTIAL_ANALYSIS` limits it to requested modules: about 45 s, 11 GiB and 135,935 actions. The request must include `droid`, which stands for the product's packages. Without it Soong reports no error and leaves most packages out of the images. The times are single runs on a busy host.
 
@@ -62,20 +63,30 @@ The UWB service restarts in a loop because the emulator has no UWB device.
 
 The processor is emulated, not virtualized, so it is slow: on a busy host first boots took 6 to 14 minutes and cold boots 4 to 6. Its timings say nothing about the phone.
 
-The product is minimal and has no WebView. The `jfltespr_exclusions` module in `device/virt_arm/Android.bp` names every package left out; installing it keeps them out of the images. That removes calls, messages, camera and NFC payment services, the gallery, calendar, contacts, clock, backup and the other optional apps: 111 packages remain of 152. `device/virt_arm/packages.txt` lists what remains, and the run fails when the phone differs from it, advertises an excluded feature or runs an excluded service.
+The product is minimal and has no WebView. The `jfltespr_exclusions` module in `device/common/Android.bp` names every package left out; installing it keeps them out of the images. That removes calls, messages, camera and NFC payment services, the gallery, calendar, contacts, clock, backup and the other optional apps: 94 packages remain of 152. `device/virt_arm/packages.txt` lists what remains, and the run fails when the phone differs from it, advertises an excluded feature or runs an excluded service.
 
 Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB modules hold classes that Android loads at startup, and the call and message databases answer system queries. The run checks that no Bluetooth, camera, GNSS, NFC, radio or UWB process exists.
 
 - `androidboot.force_normal_boot` is set because the vendor ramdisk also holds recovery, which would start instead.
-- Before the checks, `tools/vm/virt_arm.xsh` marks setup as done and turns the lock screen off. Both would cover the home screen.
+- The run goes through first-boot setup by tapping its buttons, as an owner would, and fails when that does not end on a home screen with Files and Settings. Then it turns the lock screen off, which a slow guest would otherwise show between two checks.
 - `/data` has file-based encryption without the metadata encryption above it, because mainline Linux has no `dm-default-key`.
+
+## The two kernels
+
+`tools/kernel.xsh --board=virt|jfltespr` builds either kernel. `kernel/android-armv7.config` holds what Android needs, and one file per board holds the rest; the build fails when the kernel drops a requested option.
+
+## A phone with a network
+
+The boot checks run without a network. `sh bootstrap/buildlib-tasks tools/virt_arm.xsh --play` starts a second virtual phone that has one, to try Google Play. It keeps its data in `play/phone` in the cache, readable only by the user, and installs the Play packages found in `play/mirror`. Only the public internet is reachable: private address ranges are cut off, and nothing outside the container can reach the phone or its adb port. `--fresh` starts over with an empty phone.
+
+The screen is on a VNC socket, and the command prints how to reach it over SSH. Type account credentials only there; no tool here reads or stores them. Power the phone off from its own menu to end the session.
 
 ## Patches
 
-`patches/build` changes build tools and applies to every target. `patches/framework` applies only to the ARMv7 target, so the emulator product stays unmodified GrapheneOS. `tools/aosp.xsh` switches the tree between the two before each build. `patches/kernel` applies to the locked Linux release. The kernel build skips a patch that is already applied, so after editing one, delete the unpacked kernel source.
+`patches/build` changes build tools and applies to every target. `patches/framework` applies only to the ARMv7 target, so the emulator product stays unmodified GrapheneOS. `tools/aosp.xsh` switches the tree between the two before each build. `patches/kernel` applies to the locked Linux commit. The kernel build skips a patch that is already applied, so after editing one, delete the kernel checkout.
 
 ## Trust
 
 - The manifest tag is checked against the keys published at grapheneos.org, which were first fetched over TLS.
-- The kernel archive is checked against the SHA-256 in the lock. Its PGP signature was verified when the lock was written.
+- The two kernel sources are git commits named by hash in the lock: the mainline tree carrying the Galaxy S4 work, and Samsung's own release for this phone's boards. Neither publishes signatures.
 - Containers are pinned by base digest and by package snapshot or version.

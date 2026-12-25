@@ -74,6 +74,13 @@ let catalog = task_runner.Catalog(
       action: .Argv(tool("kernel", [])),
     ),
     task_runner.Step(
+      name: "kernel-jfltespr",
+      needs: ["images"],
+      resources: ["kernel"],
+      effects: [.Network, .Write, .Delete],
+      action: .Argv(tool("kernel", ["--board=jfltespr"])),
+    ),
+    task_runner.Step(
       name: "boot-virtual-armv7",
       needs: ["build-virtual-armv7", "apk-fixture-2"],
       resources: ["armv7-guest"],
@@ -133,6 +140,7 @@ let catalog = task_runner.Catalog(
     task_runner.Task(name: "boot-virtual-x86_64", summary: "Boot that product at 2 GiB under KVM and check app lifecycle, sandbox, network and repeated cold boots", targets: ["boot-virtual-x86_64"]),
     task_runner.Task(name: "build-virtual-armv7", summary: "Build the 32-bit ARM Android product", targets: ["build-virtual-armv7"]),
     task_runner.Task(name: "boot-virtual-armv7", summary: "Boot that product at 2 GiB under QEMU emulation with the same checks as the x86-64 one", targets: ["boot-virtual-armv7"]),
+    task_runner.Task(name: "kernel-jfltespr", summary: "Build the phone's kernel and device tree", targets: ["kernel-jfltespr"]),
     task_runner.Task(name: "probe-virtual-armv7", summary: "Boot the ARMv7 kernel under QEMU and run the kernel and binder probes", targets: ["probe-virtual-armv7"]),
     task_runner.Task(name: "bpf-virtual-armv7", summary: "Load Android's network BPF programs on the ARMv7 kernel", targets: ["bpf-virtual-armv7"]),
     task_runner.Task(name: "userspace-virtual-armv7", summary: "Build Android's ARMv7 linker, C library and shell and run them on the ARMv7 kernel", targets: ["userspace-virtual-armv7"]),

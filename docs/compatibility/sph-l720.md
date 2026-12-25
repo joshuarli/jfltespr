@@ -1,6 +1,6 @@
 # Android 17 on SPH-L720: compatibility
 
-What the locked sources (`sources.lock.json`) say about running GrapheneOS 2026121600 (Android 17) on a 32-bit-only Snapdragon 600. Everything here comes from source, configuration and package metadata, or from a QEMU ARMv7 guest. Nothing was observed on a phone.
+What the locked sources (`sources.lock.json`) say about running GrapheneOS 2026121600 (Android 17) on a 32-bit-only Snapdragon 600. Everything here comes from source, configuration, builds and package metadata, or from a QEMU ARMv7 guest. Nothing was observed on a phone.
 
 ## Verdict
 
@@ -8,9 +8,10 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 | --- | --- | --- |
 | Android 17 framework, 32-bit userspace | Shown on an emulated CPU | A full 32-bit product boots to the launcher on a QEMU Cortex-A15 with 2 GiB, with SELinux enforcing. Settings, networking and the app lifecycle work. It needs the patches below. |
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
-| Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 6.18.71 runs it with three small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
+| Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 7.2, the base of the mainline Galaxy S4 work, runs it with five small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
+| A kernel for this phone | Builds, never run | The same tree has drivers for the display, touchscreen, Wi-Fi, audio and charging, reported working on the GT-I9505. An SPH-L720 device tree and a 7 MB image come out of it. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
-| Current Google Play packages on ARMv7 | Run as far as the sign-in page | A December 2026 Play Store and an April 2025 Play services install and run on the emulated phone as ordinary apps. No 2026 Play services build has been examined, and server acceptance is unverified. |
+| Current Google Play packages on ARMv7 | Run as far as the sign-in page | A December 2026 Play Store and a spring 2025 Play services install and run on the emulated phone as ordinary apps. No 2026 Play services build has been examined, and server acceptance is unverified. |
 
 ## What a 32-bit-only phone needed
 
@@ -24,10 +25,16 @@ GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-b
 | Secure app spawning recognizes only a 64-bit primary zygote, so no app starts | `0004` enables it for a 32-bit one, and stops sending apps to a compat zygote that exists only on 64-bit |
 | Shared memory uses the ashmem driver, which mainline Linux lacks | The product sets `sys.use_memfd` |
 | Apps cannot allocate display buffers | `patches/kernel/0001`, which Android's own kernels carry too |
-| SELinux refuses memfds shared between services | `patches/kernel/0002`, a backport from a later mainline release |
-| The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/0003`, which Android's own kernels carry too |
+| The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/0002`, which Android's own kernels carry too |
+| `netd` aborts because BPF programs cannot store per-socket data: in Linux 7.2, unlike 6.18, that storage uses an allocator that refuses processors without a double-width compare-and-swap | `patches/kernel/0003` lets it refuse only inside non-maskable interrupts, the one case it guards against |
+| Android cannot put apps in its foreground and background processor groups, so all compete equally | `patches/kernel/0004`, which Android's own kernels carry too |
+| The kernel panics after about half an hour, when an app asks for the state of a display fence that is just being signalled | `patches/kernel/0005` removes that assertion |
+| The image check knows no kernel newer than 6.18 | `0007` skips the kernel part of that check on 32-bit products |
 
-The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, so pictures taken from QEMU have wrong colors and Android's own screenshots do not.
+Three more patches come from the minimal product, not from the processor. GrapheneOS's setup wizard assumes a backup app (`0006`) and a fingerprint or face sensor (`0008`), and it treats skipping the screen lock as going back (`0009`). `0005` hides the wallpaper entry when no picker is installed.
+
+The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The BPF storage patch is needed on every 32-bit ARM phone. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, so pictures taken from QEMU have wrong colors and Android's own screenshots do not.
+
 ## Kernel gates in the network BPF loader
 
 `packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp` exits with an error, and the boot never reaches `bpf.progs_loaded`, when any of these holds:
@@ -43,7 +50,7 @@ The kernel patches and `sys.use_memfd` follow from using mainline Linux, not fro
 
 These are support-policy checks. The comments beside them name real problems: a weak 32-bit BPF JIT, and ABI layout faults that concern 32-bit userspace on 64-bit kernels or x86. Removing the checks is an architecture patch that leaves the project outside what upstream tests.
 
-Linux 5.15 needs one check removed, but 5.15 and 5.10 both reached end of life upstream on 2026-12-01. Linux 6.18 is maintained and is the base of the current mainline S4 work, but needs four or five removed. This repository locks 6.18.
+Linux 5.15 needs one check removed, but 5.15 and 5.10 both reached end of life upstream on 2026-12-01. Newer kernels need four or five removed. This repository locks a commit of Linux 7.2, because the Galaxy S4 drivers are written against it; the checks treat it like 6.18.
 
 GrapheneOS also expects its own SELinux kernel flags (`SELinuxFlags.kernelSupportsSELinuxFlags()`). Without them, its restrictions on dynamic code loading and ptrace do not work. A mainline kernel lacks that patch set.
 
@@ -69,13 +76,26 @@ Interpreted accounting costs CPU time on every packet; how much has not been mea
 Compared with the 260 entries of the newest populated base fragment, `kernel/configs/b/android-6.12` (the 6.18 fragments are empty at this tag):
 
 - **`lineageos_jf_defconfig`, Linux 3.4.113:** 150 match. The gaps that no configuration can close include `BPF_SYSCALL`, `CGROUP_BPF`, `NET_CLS_BPF`, `ANDROID_BINDERFS`, `PSI`, `FS_VERITY`, `SYNC_FILE`, `XFRM_INTERFACE` and `USB_CONFIGFS`.
-- **`kernel/virt-armv7.config`, Linux 6.18.71:** carries every entry that applies to a virtual ARMv7 machine. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
+- **`kernel/android-armv7.config`, Linux 7.2:** carries every entry that applies to an ARMv7 machine; `virt.config` and `jfltespr.config` add each board's drivers. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
 
-The 6.18.71 kernel boots under QEMU as `armv7l` with 32-bit userspace. The probe in `tests/armv7/probe_init.c` passes for binder protocol 8, hwbinder, binderfs, SELinux, bpffs, BPF maps, cgroup v2, seccomp filters, PSI, memfd sealing, userfaultfd and pidfd.
+The virtual kernel boots under QEMU as `armv7l` with 32-bit userspace. The probe in `tests/armv7/probe_init.c` passes for binder protocol 8, hwbinder, binderfs, SELinux, bpffs, BPF maps, cgroup v2, seccomp filters, PSI, memfd sealing, userfaultfd and pidfd.
 
 ## Mainline support for the phone
 
-Linux 6.18 and master have no jflte device tree. A Samsung S4 series was posted between April and June 2026, covers basic devices only, and depends on an MSM IOMMU fix. postmarketOS users report display, touch and Wi-Fi on the sibling GT-I9505, with conflicting results for Wi-Fi. No SPH-L720 result was found.
+Linux master has no Galaxy S4 device tree. The locked tree, `apq8064-mainline/linux`, does. Its testers report the display at 60 Hz, touch, GPU, Wi-Fi, audio, charging, USB, keys and frequency scaling working on the GT-I9505, the closest sibling. Nobody has reported an SPH-L720.
+
+Samsung's Linux 3.4 release has board files for both phones. Their pin assignments are the same, apart from two I2C lines to the infrared chip on early board revisions and the way the earpiece bias is discharged. So `kernel/qcom-apq8064-samsung-jfltespr.dts` starts from the GT-I9505 tree, removes the camera, flash and Bluetooth, and loads the infrared chip's firmware that Samsung uses for the L720.
+
+Known limits from the GT-I9505 reports, none checked here:
+
+- Wi-Fi rejects some WPA2 networks with a wrong-password error unless `brcmfmac` gets `feature_disable=0x82000`.
+- Audio plays only at 48 kHz.
+- The Menu and Back touch keys do not work, and the phone sleeps only lightly.
+- That phone starts through the lk2nd bootloader. Starting straight from Samsung's bootloader, as planned here, is untested.
+
+The kernel needs firmware files from the phone at run time, for Wi-Fi (`brcmfmac4335` with its board settings) and the GPU. They are not in this repository.
+
+The boot partition holds 10,485,760 bytes. The kernel with its device tree takes 6.8 MB of that. `tools/kernel/build.sh` also fails when the kernel, while unpacking itself, would reach the ramdisk that the bootloader put 32 MiB into memory; 2.0 MB are left.
 
 ## Hardware services
 
@@ -93,9 +113,9 @@ Sizes from the donor `BoardConfigCommon.mk`; the phone itself has not been read.
 
 | Partition | Bytes | Consequence |
 | --- | --- | --- |
-| boot, recovery | 10,485,760 each | The virtual kernel image is 14 MB before any ramdisk, so a device kernel must be much smaller. |
-| system | 2,894,069,760 | Must hold system, system_ext, product and vendor, because the phone has no dynamic partitions. |
-| cache | 2,170,552,320 | Unused by a non-A/B Android 17 image, so it could hold vendor and product. |
+| boot, recovery | 10,485,760 each | The phone's kernel takes 6.8 MB; see above. |
+| system | 2,894,069,760 | Holds Android's logical partitions: system, system_ext, product and vendor. |
+| cache | 2,170,552,320 | Unused by a non-A/B Android 17 image, so it is mounted as `/metadata`. |
 | userdata | 9,961,472,000 | |
 
 There is no `vbmeta` partition or verified-boot support in the donor layout.
@@ -111,8 +131,9 @@ There is no `vbmeta` partition or verified-boot support in the donor layout.
 - Play services 26.40.32 as redistributed by GrapheneOS (264032035) lists `armeabi-v7a` but has no ARMv7 `libgmscore.so`, so it cannot serve a 32-bit-only device. GrapheneOS's Play Store packages are 64-bit only.
 - Third-party listings show Google still publishing ARMv7-only Play services: variant 190300, Android 12 or later, up to 26.49.65 on 2026-12-17.
 - Play Store 52.9.21 (December 2026, version code 85292100) is a single APK with native code for four architectures. Its nine ARMv7 libraries are all ELF32 Arm and match the arm64 set by name. SHA-256 `444e41ee8ef6ec8c55815087c51c28e516ea32f93d856f8bdd0025bb6fc36bc2`.
-- Play services 25.16.33 (April 2025, version code 251633118) is ARMv7-only and includes `libgmscore.so`. SHA-256 `2d0796edbd2f85aa7f74ff8a578f38b66364bb13a07333e954e834027bbd8ea6`.
-- Both came from the Aptoide mirror with the owner's approval and are kept out of git. Their APK signatures verify, and their signers are the two Google certificates that the locked GrapheneOS `PackageExtInit.java` accepts. Its minimum version for Play services is 21.00, and it sets none for the Play Store.
+- Play services 25.18.33 (2025, version code 251833000, variant 040300) is the newest ARMv7 phone build the mirror could serve. It includes `libgmscore.so`. SHA-256 `23373e4c9cdb842e16475e61f517683d11daba4fd777e18e6ed7f98feee8952d`.
+- Play services 25.16.33 (variant 180306), used in earlier runs, is Google's Android TV build. It installs and runs, but its sign-in screen crashes on a television-only layout. Check that a package does not require `android.software.leanback` before using it.
+- All three came from the Aptoide mirror with the owner's approval and are kept out of git. Their APK signatures verify, and their signers are Google certificates that the locked GrapheneOS `PackageExtInit.java` accepts. Its minimum version for Play services is 21.00, and it sets none for the Play Store.
 - No 2026 ARMv7 Play services package has been examined: the mirrors that list them require a browser check.
 - Both installed over adb on the ARMv7 phone (2 GiB, no network) and stayed ordinary sandboxed apps: `armeabi-v7a`, in SELinux's `untrusted_app` domains, with GrapheneOS's GmsCompat process beside them. Play Store opened its sign-in page and Play services kept its three processes running for four minutes. Neither crashed. Memory was tight during installation: Android killed idle system apps. The minimal product gives the same result. Right after a boot the store can exit at launch, because GrapheneOS stops it when its helper app does not answer in time; the emulated phone is that slow while it is still busy starting.
 - To repeat it, install Play services first, then Play Store, with `adb install` on a booted `boot-virtual-armv7` image, and start `com.android.vending`. Compiling Play services took eleven minutes under emulation.

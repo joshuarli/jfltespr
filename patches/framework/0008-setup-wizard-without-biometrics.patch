@@ -1,0 +1,29 @@
+Set up the screen lock on phones without a biometric sensor
+
+The security step opens biometric enrolment, which closes at once when the
+phone has no fingerprint or face sensor. The wizard takes that for the back
+button and returns to the location step, so setup never finishes.
+
+diff --git a/packages/apps/SetupWizard2/java/app/grapheneos/setupwizard/action/SecurityActions.kt b/packages/apps/SetupWizard2/java/app/grapheneos/setupwizard/action/SecurityActions.kt
+index 720235f..79fe395 100644
+--- a/packages/apps/SetupWizard2/java/app/grapheneos/setupwizard/action/SecurityActions.kt
++++ b/packages/apps/SetupWizard2/java/app/grapheneos/setupwizard/action/SecurityActions.kt
+@@ -3,6 +3,7 @@ package app.grapheneos.setupwizard.action
+ import android.app.Activity
+ import android.app.KeyguardManager
+ import android.content.Intent
++import android.content.pm.PackageManager
+ import app.grapheneos.setupwizard.appContext
+ import app.grapheneos.setupwizard.data.SecurityData
+ import app.grapheneos.setupwizard.view.activity.SetupWizardActivity
+@@ -17,7 +18,9 @@ object SecurityActions {
+     }
+ 
+     fun launchSetup(context: SetupWizardActivity) {
+-        val intent = Intent(ACTION_SETUP_BIOMETRIC)
++        val sensors = listOf(PackageManager.FEATURE_FINGERPRINT, PackageManager.FEATURE_FACE)
++        val hasBiometrics = sensors.any(context.packageManager::hasSystemFeature)
++        val intent = Intent(if (hasBiometrics) ACTION_SETUP_BIOMETRIC else ACTION_SETUP_LOCK_SCREEN)
+         SetupWizard.startActivityForResult(context, intent)
+     }
+ 
