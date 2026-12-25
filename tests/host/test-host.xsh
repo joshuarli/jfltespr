@@ -34,6 +34,30 @@ test a_download_that_does_not_match_the_lock_is_removed { |ctx|
   assert ! dest.exists()?
 }
 
+proc committed(repository: Path, content: Str) -> Result[Str, Error] {
+  fp"{repository}/file".write(content)
+  run git -C $repository add file
+  run git -C $repository -c user.name=test -c user.email=test commit --quiet -m $content
+  (run.text git -C $repository rev-parse HEAD).trim()
+}
+
+test a_checkout_follows_the_commit_and_keeps_local_changes { |ctx|
+  let place = test.temp_dir(ctx)?
+  let origin = place / "origin"
+  let dest = place / "dest"
+  run git init --quiet $origin
+  let first = committed(origin, "first")?
+  let second = committed(origin, "second")?
+  host.checked_out(f"file://{origin}", first, dest)?
+  assert fp"{dest}/file".read_text()? == "first"
+  fp"{dest}/file".write("changed")
+  host.checked_out(f"file://{origin}", first, dest)?
+  assert fp"{dest}/file".read_text()? == "changed"
+  host.checked_out(f"file://{origin}", second, dest)?
+  assert fp"{dest}/file".read_text()? == "second"
+  assert ! fp"{dest}.partial".exists()?
+}
+
 test a_networked_container_gets_only_the_resolver_file {
   let argv = host.container_argv(box(true), ["true"])
   assert ! ("--unshare-net" in argv)

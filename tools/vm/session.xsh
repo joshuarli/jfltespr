@@ -7,7 +7,7 @@ let memory = args[0] as Int
 let cores = args[1] as Int
 const place = p"/run/results"
 # Google's packages, by the start of the directory their APK is in. Play services comes first because the store needs it.
-let packages: Map[Str] = {"com.google.android.gms": "gms", "com.android.vending": "vending"}
+let packages = [{name: "com.google.android.gms", directory: "gms"}, {name: "com.android.vending", directory: "vending"}]
 let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10)
 let guest = phone.Phone(memory:, cores:, device:, seconds: 180)
 
@@ -19,13 +19,19 @@ let machine = phone.start(guest, 1, ["-vnc", "unix:/run/vnc.sock"])?
 defer machine.cancel()
 phone.attach(guest, begun)
 exit 1 unless android.booted(device, "boot", begun, 180, f"{memory} MiB, {cores} vCPU")?
-for {key: package, value: directory} in packages {
-  let installed = android.shell(device, f"pm list packages {package}").lines()
-  continue when f"package:{package}" in installed
+for {name, directory} in packages {
+  let installed = android.shell(device, f"pm list packages {name}").lines()
+  continue when f"package:{name}" in installed
   let newest = (run.text sh -c "ls -d /play/\"$1\"-*/base.apk | sort -V | tail -n 1" newest $directory).trim()
   let outcome = android.host(device, ["install", newest])?
-  android.report(device, f"install {package}", "Success" in outcome, outcome)
+  android.report(device, f"install {name}", "Success" in outcome, outcome)
 }
+
+# At this speed the phone's cursor moves exactly as far as the viewer's.
+let _ = android.shell(device, "settings put system mouse_pointer_acceleration_enabled 0; settings put system pointer_speed -7")
+# Any app on the phone could use its open adb port. This lasts until the next boot.
+let _ = android.shell(device, "su 0 setprop ctl.stop adbd")
+android.report(device, "adb closed", android.shell(device, "echo open") != "open", "the phone is ready")
 
 while process.wait_timeout([machine], timeout: 1h)? == null { print "still running" }
 exit 1 unless android.failures(device)? == 0

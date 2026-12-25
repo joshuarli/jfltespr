@@ -77,9 +77,9 @@ Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB 
 
 ## A phone with a network
 
-The boot checks run without a network. `sh bootstrap/buildlib-tasks tools/virt_arm.xsh --play` starts a second virtual phone that has one, to try Google Play. It keeps its data in `play/phone` in the cache, readable only by the user, and installs the Play packages found in `play/mirror`. Only the public internet is reachable: private address ranges are cut off, and nothing outside the container can reach the phone or its adb port. `--fresh` starts over with an empty phone.
+The boot checks run without a network. `sh bootstrap/buildlib-tasks tools/virt_arm.xsh --play` starts a second virtual phone that has one, to try Google Play. It keeps its data in `play/phone` in the cache, readable only by the user, and installs the Play packages found in `play/mirror`. Only the public internet is reachable: private address ranges are cut off, and nothing outside the container can reach the phone. Once the packages are installed, the phone's own adb port is closed too, because any app on the phone could use it. `--fresh` starts over with an empty phone.
 
-The screen is on a VNC socket, and the command prints how to reach it over SSH. Type account credentials only there; no tool here reads or stores them. Power the phone off from its own menu to end the session.
+The screen is on a VNC socket, and the command prints how to reach it over SSH. Move the pointer into the top left corner once, so that the phone's pointer meets the viewer's. The first session takes about 25 minutes until it is ready, later ones 4 to 5, and the phone stays sluggish for a while after that; the log says `adb closed` when it is ready. Type account credentials only on that screen; no tool here reads or stores them. Power the phone off from its own menu to end the session.
 
 ## Patches
 

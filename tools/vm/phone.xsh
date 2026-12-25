@@ -73,7 +73,8 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
     "-device",
     "virtio-keyboard-pci",
     "-device",
-    "virtio-tablet-pci",
+    # Android takes clicks from a relative mouse, but only hovering from QEMU's tablet.
+    "virtio-mouse-pci",
     "-device",
     "virtio-rng-pci-non-transitional",
     "-device",

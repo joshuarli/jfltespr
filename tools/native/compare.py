@@ -1,12 +1,12 @@
 """Runs every Turbine header and plain D8 action of a built Ninja graph through the JVM and the native tool.
 
-Usage: compare.py COMMANDS NATIVE_DIR JOBS, from the root of the Android tree.
-COMMANDS is the output of `ninja -t commands` for a build without the native tools.
+Run it from the root of the Android tree.
 Prints a summary per tool; exits 1 when an output differs or a tool fails.
 """
 
 from __future__ import annotations
 
+import argparse
 import collections
 import concurrent.futures
 import dataclasses
@@ -18,6 +18,7 @@ import shlex
 import sys
 import tempfile
 from collections.abc import Iterable
+from typing import Literal
 
 ENVIRONMENT = {"MALLOC_ARENA_MAX": "2", "PATH": "prebuilts/jdk/jdk25/linux-x86/bin:/usr/bin:/bin"}
 SYSTEM_MODULES = "/jarsToSystemModulesOut"
@@ -25,7 +26,7 @@ SYSTEM_MODULES = "/jarsToSystemModulesOut"
 
 @dataclasses.dataclass(frozen=True)
 class Action:
-    tool: str
+    tool: Literal["d8", "turbine"]
     jvm: list[str]
     native: list[str]
 
@@ -90,6 +91,8 @@ def execute(argv: list[str], makes_directory: bool) -> Run:
         if status:
             with open(log, encoding="utf-8", errors="replace") as text:
                 raise RuntimeError(f"{argv[0]} failed: {text.read(1500)}")
+        if not os.path.exists(output):
+            raise RuntimeError(f"{argv[0]} wrote no output")
         return Run(digest(output), usage.ru_utime + usage.ru_stime, usage.ru_maxrss // 1024)
 
 
@@ -99,14 +102,19 @@ def compare(action: Action) -> tuple[Run, Run]:
 
 
 def main() -> int:
-    with open(sys.argv[1], encoding="utf-8") as source:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("commands", type=argparse.FileType(encoding="utf-8"), help="output of `ninja -t commands` for a build without the native tools")
+    parser.add_argument("native_dir", help="directory holding the native d8 and turbine")
+    parser.add_argument("jobs", type=int, help="actions to run at once")
+    chosen = parser.parse_args()
+    with chosen.commands as source:
         commands = source.read().splitlines()
     images = system_jars(commands)
-    actions = [turbine(line, images, sys.argv[2]) for line in commands if "turbine.jar --output " in line]
-    actions += [d8(line, sys.argv[2]) for line in commands if "/bin/d8 -J" in line and "/bin/r8 " not in line]
+    actions = [turbine(line, images, chosen.native_dir) for line in commands if "turbine.jar --output " in line]
+    actions += [d8(line, chosen.native_dir) for line in commands if "/bin/d8 -J" in line and "/bin/r8 " not in line]
     runs: dict[str, list[tuple[Run, Run]]] = collections.defaultdict(list)
     problems: list[str] = []
-    with concurrent.futures.ThreadPoolExecutor(int(sys.argv[3])) as pool:
+    with concurrent.futures.ThreadPoolExecutor(chosen.jobs) as pool:
         futures = {pool.submit(compare, action): action for action in actions}
         for future in concurrent.futures.as_completed(futures):
             action = futures[future]
