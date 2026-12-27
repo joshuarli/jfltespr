@@ -42,6 +42,18 @@ case $board in
         printf 'the unpacking kernel ends %s bytes below the ramdisk\n' "$((0x2000000 - end))"
         [ "$end" -le "$((0x2000000))" ]
         ;;
+    whyred)
+        # Qualcomm's bootloader for this processor ignores the boot image's addresses. It unpacks the kernel 512 KiB above the
+        # memory base and refuses one whose image_size, at byte 16 of the arm64 header, reaches the device tree at 50 MiB.
+        end=$((0x80000 + $(od -An -t u8 -j 16 -N 8 "$boot/Image")))
+        printf 'the unpacked kernel ends %s bytes below the device tree\n' "$((0x3200000 - end))"
+        [ "$end" -lt "$((0x3200000))" ]
+        # The phone was sold with two display panels, and the bootloader takes the one device tree that follows the kernel.
+        for tree in "$boot"/dts/qcom/sdm636-xiaomi-whyred-*.dtb; do
+            panel=${tree##*-}
+            cat "$boot/Image.gz" "$tree" > "$boot/Image.gz-dtb-${panel%.dtb}"
+        done
+        ;;
     *) ;;
 esac
 make -s -C tools/bootconfig CC=gcc OUTPUT="$KBUILD_OUTPUT/" "$KBUILD_OUTPUT/bootconfig"

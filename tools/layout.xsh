@@ -1,5 +1,7 @@
 ##! What the bootloader and the partition table of each phone accept, from its donors' board files. The build enforces some of it as well, but only checks of the finished images prove it.
 
+use registry
+
 ## HEADER are lines that `unpack_bootimg` prints for a boot image the bootloader accepts. BOOT and PARTITIONS are sizes in bytes; when SHARED is set, all other images share one partition of that size.
 ## COMPATIBLE is the device tree's name, with PANEL standing for the display panel where PANELS lists some. HARDWARE is what `androidboot.hardware` says.
 export type Layout = {
@@ -44,6 +46,15 @@ export pure layout(target: Str) -> Layout? {
       compatible: "samsung,jfltespr",
       panels: [],
       hardware: "jfltespr",
+    )
+    "whyred" => Layout(
+      header: ["boot image header version: 0", "page size: 4096"],
+      boot: 67108864,
+      partitions: {system: 3221225472, vendor: 838860800},
+      shared: null,
+      compatible: "xiaomi,whyred-PANEL",
+      panels: registry.WHYRED_PANELS,
+      hardware: "whyred",
     )
     else => null
   }

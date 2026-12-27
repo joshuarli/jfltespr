@@ -1,0 +1,23 @@
+on init
+    setprop sys.usb.controller a800000.usb
+
+on post-fs-data
+    mkdir /data/vendor/tmp 0700 root root
+    start tqftpserv
+    start rmtfs
+
+on shutdown
+    stop rmtfs
+
+# -r keeps the modem's writes in memory: this Android never changes the partitions that hold the phone's radio calibration.
+service rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s
+    class core
+    user root
+    group system
+    disabled
+
+service tqftpserv /vendor/bin/tqftpserv
+    class core
+    user root
+    group system
+    disabled

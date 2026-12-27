@@ -33,6 +33,9 @@ export type Target = {
   model: Str?,
 }
 
+## The device trees of one phone sold with different display panels, by panel.
+export const WHYRED_PANELS = ["tianma", "shenchao"]
+
 ## Every kernel.
 export pure kernels() -> List[Kernel] {
   [
@@ -65,6 +68,16 @@ export pure kernels() -> List[Kernel] {
       fragments: ["android", "android-arm64", "builtin", "virtio", "virt-arm64"],
       goals: ["Image"],
       image: "Image",
+    ),
+    Kernel(
+      board: "whyred",
+      source: "sdm660",
+      arch: .Arm64,
+      base: "sdm660_defconfig",
+      builtin: true,
+      fragments: ["android", "android-arm64", "builtin", "whyred"],
+      goals: ["Image.gz", @[f"qcom/sdm636-xiaomi-whyred-{panel}.dtb" for panel in WHYRED_PANELS]],
+      image: "Image.gz-dtb-tianma",
     ),
   ]
 }
@@ -119,6 +132,18 @@ export pure all() -> List[Target] {
       output: "jfltespr",
       packaging: .BootImage,
       model: "SPH-L720",
+    ),
+    Target(
+      name: "whyred",
+      arch: .Arm64,
+      product: "whyred_phone",
+      device: "whyred",
+      kernel: "whyred",
+      patches: ["build", "mainline", "product"],
+      modules: [],
+      output: "arm64",
+      packaging: .BootImage,
+      model: "whyred",
     ),
   ]
 }

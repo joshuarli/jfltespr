@@ -1,0 +1,27 @@
+prebuilt_etc {
+    name: "fstab.whyred",
+    src: "fstab.whyred",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "fstab.whyred.ramdisk",
+    src: "fstab.whyred",
+    filename: "fstab.whyred",
+    ramdisk: true,
+}
+
+prebuilt_etc {
+    name: "init.whyred.rc",
+    src: "init.whyred.rc",
+    sub_dir: "init",
+    vendor: true,
+}
+
+// tqftpserv looks for the modem's files here, and the phone keeps them on its modem partition.
+install_symlink {
+    name: "wlanmdsp.mbn.whyred",
+    vendor: true,
+    installed_location: "firmware/wlanmdsp.mbn",
+    symlink_target: "/vendor/firmware_mnt/image/wlanmdsp.mbn",
+}

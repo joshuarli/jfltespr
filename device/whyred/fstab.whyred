@@ -1,0 +1,9 @@
+/dev/block/by-name/system /system erofs ro wait,first_stage_mount
+/dev/block/by-name/vendor /vendor erofs ro wait,first_stage_mount
+/dev/block/by-name/cache /metadata ext4 nodev,noatime,nosuid wait,check,formattable,first_stage_mount
+# Linux has no dm-default-key, so /data has file-based encryption without the metadata layer above it.
+/dev/block/by-name/userdata /data ext4 nodev,noatime,nosuid,errors=panic latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts
+# The firmware Xiaomi installed. A phone without it still boots, without Wi-Fi.
+/dev/block/by-name/modem /vendor/firmware_mnt vfat ro,nosuid,nodev,noexec,shortname=lower,uid=0,gid=1000,dmask=227,fmask=337,context=u:object_r:modem_firmware_file:s0 wait,nofail
+/dev/block/by-name/misc /misc emmc defaults defaults
+/dev/block/zram0 none swap defaults zramsize=75%

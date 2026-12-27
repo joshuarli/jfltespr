@@ -8,12 +8,17 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `check` | Type checks, host tests and shell lint; needs neither the Android tree nor a container |
 | `images` | The two pinned container root filesystems |
 | `sync` | The Android tree at the locked tag, after checking the manifest signature and commit |
-| `build-virtual-x86_64`, `build-virtual-armv7` | Android images for the emulator and for 32-bit ARM |
+| `build-virtual-x86_64`, `build-virtual-armv7`, `build-virtual-arm64` | Android images for the emulator and for 32-bit and 64-bit ARM |
 | `boot-virtual-x86_64` | The unmodified GrapheneOS emulator product booted headless at 2 GiB, with the checks below |
 | `boot-virtual-armv7` | The 32-bit ARM phone product booted at 2 GiB on QEMU's emulated Cortex-A15, with the same checks |
+| `boot-virtual-arm64` | The 64-bit ARM phone product on an emulated Cortex-A53, with the same checks |
 | `kernel-jfltespr` | The phone's kernel with its device tree appended, checked against the space below the ramdisk |
 | `build-jfltespr` | The phone's Android images, including a boot image that fits its 10 MiB partition |
-| `probe-virtual-armv7` | The locked kernel booted alone with the kernel and binder probe |
+| `kernel-whyred`, `build-whyred` | The Redmi Note 5 Pro's kernel, Android images, and a boot image for each display panel |
+| `mesa-whyred` | Mesa's OpenGL ES driver for the Redmi Note 5 Pro's graphics processor, compiled apart from the images |
+| `check-jfltespr`, `check-whyred` | The phone's finished images taken apart and checked, as described below |
+| `probe-virtual-armv7`, `probe-virtual-arm64` | The locked kernel booted alone with the kernel and binder probe |
+| `report-virtual-arm64` | The phones' diagnostic boot program, run on that kernel |
 | `bpf-virtual-armv7` | Android's network BPF programs loaded one by one on the ARMv7 guest |
 | `userspace-virtual-armv7` | Android's ARMv7 linker, C library and shell, built and run on the guest |
 | `native-tools` | Soong's D8 wrapper and Turbine compiled to native programs with the locked GraalVM |
@@ -58,13 +63,25 @@ Four settings are there for a reason:
 
 The UWB service restarts in a loop because the emulator has no UWB device.
 
-## The ARMv7 phone
+## The Arm virtual phones
 
-`device/virt_arm` is a 32-bit phone built on Cuttlefish's vendor side, without radio, Bluetooth, GNSS, camera, NFC and UWB hardware. `tools/virt_arm.xsh` packs its images into one disk with a verified-boot chain and boots it with the mainline kernel. The checks are the emulator's, plus one that the virtual display shows a picture and changes with the app, which an Android screenshot cannot prove. Results go to `virt-arm/results` in the cache.
+`device/virt` holds the virtual phones, and `device/virt_arm` and `device/virt_arm64` add only the processor. Both are built on Cuttlefish's vendor side, without radio, Bluetooth, GNSS, camera, NFC and UWB hardware. `tools/virt_arm.xsh` packs the images into one disk with a verified-boot chain and boots it with the mainline kernel. The checks are the emulator's, plus one that the virtual display shows a picture and changes with the app, which an Android screenshot cannot prove. The ARM64 one takes `--target=virtual-arm64`. Results go to `virt-phone/results` or `virt-arm64-phone/results` in the cache.
 
-The processor is emulated, not virtualized, so it is slow: on a busy host first boots took 6 to 14 minutes and cold boots 4 to 6. Its timings say nothing about the phone.
+On the Linux host the processor is emulated, not virtualized, so it is slow: on a busy host first boots took 6 to 14 minutes and cold boots 4 to 6. Its timings say nothing about the phone.
 
-The product is minimal and has no WebView. The `jfltespr_exclusions` module in `device/common/Android.bp` names every package left out; installing it keeps them out of the images. That removes calls, messages, camera and NFC payment services, the gallery, calendar, contacts, clock, backup and the other optional apps: 94 packages remain of 152. `device/virt_arm/packages.txt` lists what remains, and the run fails when the phone differs from it, advertises an excluded feature or runs an excluded service.
+An Apple silicon Mac runs the ARM64 phone under its own hypervisor. It needs Homebrew's QEMU, and the packed images from the Linux host, where `make boot-virtual-arm64` leaves them:
+
+```sh
+cache=.cache/jfltespr
+mkdir -p ~/$cache
+rm -rf ~/$cache/virt-arm64-phone/image
+ssh BUILD-HOST "cd $cache && tar -c --exclude=image/data.img virt-arm64-phone/image out/apk | gzip -1" | tar -xz -C ~/$cache
+sh bootstrap/buildlib-tasks tools/virt_arm.xsh --target=virtual-arm64
+```
+
+There is no container on the Mac, so QEMU itself cuts the guest off from every network; only the checks' own test server is passed through. `adb` comes from Google's platform tools at the version in the lock.
+
+The product is minimal and has no WebView. The `jfltespr_exclusions` module in `device/common/Android.bp` names every package left out; installing it keeps them out of the images. That removes calls, messages, camera and NFC payment services, the gallery, calendar, contacts, clock, backup and the other optional apps: 94 packages remain of 152. `device/virt/packages.txt` lists what remains, and the run fails when the phone differs from it, advertises an excluded feature or runs an excluded service.
 
 Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB modules hold classes that Android loads at startup, and the call and message databases answer system queries. The run checks that no Bluetooth, camera, GNSS, NFC, radio or UWB process exists.
 
@@ -72,17 +89,23 @@ Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB 
 - The run goes through first-boot setup by tapping its buttons, as an owner would, and fails when that does not end on a home screen with Files and Settings. Then it turns the lock screen off, which a slow guest would otherwise show between two checks.
 - `/data` has file-based encryption without the metadata encryption above it, because mainline Linux has no `dm-default-key`.
 
-## The phone product
+## The products for real phones
 
-`device/jfltespr` is the product for the SPH-L720 itself. It shares its system half with the virtual phone through `device/common/system.mk`, and differs in the kernel, the partitions, `init` files and hardware services. Nothing has run on a phone, so its images must not be flashed before the checks in the [compatibility report](../compatibility/sph-l720.md) and the owner's approval.
+`device/jfltespr` is the product for the SPH-L720 and `device/whyred` the one for the Redmi Note 5 Pro. Every product takes its system half from `device/common/system.mk`. The real phones also share their hardware services, which use only standard kernel interfaces, through `phone.mk` and `BoardConfigPhone.mk` there. A board's own directory holds its partitions, kernel image, firmware and device paths. Nothing has run on a phone, so no image may be flashed before the checks in the reports on the [SPH-L720](../compatibility/sph-l720.md) and the [Redmi Note 5 Pro](../compatibility/whyred.md), and the owner's approval.
 
-Android's logical partitions live inside the phone's `system` partition, and `cache` and `fota` hold `/metadata` and `/misc`. All drawing is done by the processor, and keys are protected by software only.
+On the SPH-L720, Android's logical partitions live inside the `system` partition, and `cache` and `fota` hold `/metadata` and `/misc`. On both phones all drawing is done by the processor, and keys are protected by software only.
 
-`tools/kernel.xsh --board=virt|jfltespr` builds either kernel. `kernel/android-armv7.config` holds what Android needs, and one file per board holds the rest; the build fails when the kernel drops a requested option.
+`make check-whyred` and `make check-jfltespr` take the finished images apart with `tools/inspect.xsh`. They compare the boot images with what the bootloader accepts, and look for images that exceed their partition, firmware that is not in the board's `firmware.json`, excluded packages, services without a program, missing libraries, and hardware interfaces that Android and the vendor side disagree on. The result is in `inspect/TARGET/report.json` in the cache. These checks cannot show that a phone starts.
+
+## Targets and kernels
+
+`tools/registry.xsh` lists every target and kernel with its architecture, sources, patches and artifacts; the builds, checks and tasks read it. `tools/kernel.xsh --board=BOARD` builds one kernel. `kernel/android.config` holds what Android needs everywhere, `android-arm.config` and `android-arm64.config` what it needs on one architecture, `virtio.config` the virtual hardware, and one file per board the rest. The build fails when the kernel drops a requested option. ARM64 kernels are compiled with the Android tree's own Clang. Each build leaves `receipt.json` beside its output, with the hashes of the source, patches, options and images.
+
+The kernels with every driver built in ship no module. By default the kernel build signs modules with a key it makes up, whose certificate ends up in the image and changes it every time. `builtin.config` leaves the key out and enforces signatures, so no module can be loaded and a clean build gives the same bytes.
 
 ## A phone with a network
 
-The boot checks run without a network. `sh bootstrap/buildlib-tasks tools/virt_arm.xsh --play` starts a second virtual phone that has one, to try Google Play. It keeps its data in `play/phone` in the cache, readable only by the user, and installs the Play packages found in `play/mirror`. Only the public internet is reachable: private address ranges are cut off, and nothing outside the container can reach the phone. Once the packages are installed, the phone's own adb port is closed too, because any app on the phone could use it. `--fresh` starts over with an empty phone.
+The boot checks run without a network. `sh bootstrap/buildlib-tasks tools/virt_arm.xsh --play` starts a second virtual phone that has one, to try Google Play. With `--target=virtual-arm64` it starts the ARM64 one, which uses `play-arm64` instead of `play`; `sh bootstrap/buildlib-tasks tools/play.xsh` fills its mirror with Google's unmodified packages from GrapheneOS's app repository, after checking the repository's signature. The phone keeps its data in `play/phone` in the cache, readable only by the user, and installs the Play packages found in `play/mirror`. Only the public internet is reachable: private address ranges are cut off, and nothing outside the container can reach the phone. Once the packages are installed, the phone's own adb port is closed too, because any app on the phone could use it. `--fresh` starts over with an empty phone.
 
 The screen is on a VNC socket, and the command prints how to reach it over SSH. Move the pointer into the top left corner once, so that the phone's pointer meets the viewer's. The first session takes about 25 minutes until it is ready, later ones 4 to 5, and the phone stays sluggish for a while after that; the log says `adb closed` when it is ready. Type account credentials only on that screen; no tool here reads or stores them. Power the phone off from its own menu to end the session.
 
@@ -93,5 +116,5 @@ The screen is on a VNC socket, and the command prints how to reach it over SSH. 
 ## Trust
 
 - The manifest tag is checked against the keys published at grapheneos.org, which were first fetched over TLS.
-- The two kernel sources are git commits named by hash in the lock: the mainline tree carrying the Galaxy S4 work, and Samsung's own release for this phone's boards. Neither publishes signatures.
+- The kernel sources are git commits named by hash in the lock: the mainline trees carrying the Galaxy S4 and the SDM660 work, and Samsung's own release for the S4's boards. Neither publishes signatures.
 - Containers are pinned by base digest and by package snapshot or version.

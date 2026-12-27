@@ -63,6 +63,22 @@
     "jdc-jflte": {
       "url": "https://github.com/JDCTeam/android_device_samsung_jflte",
       "commit": "863ac1fda15fc4118f78ff26a52815bca7f3a736"
+    },
+    "lineage-whyred": {
+      "url": "https://github.com/LineageOS/android_device_xiaomi_whyred",
+      "commit": "d7483e3ae4e5aa13fd894c743dd068c7611ae27f"
+    },
+    "lineage-sdm660-common": {
+      "url": "https://github.com/LineageOS/android_device_xiaomi_sdm660-common",
+      "commit": "f90dd88e6ed00c18bad5dd75454f6756685cc318"
+    },
+    "lineage-kernel-sdm660": {
+      "url": "https://github.com/LineageOS/android_kernel_xiaomi_sdm660",
+      "commit": "365e6cbdef02a80f31b5b0f9629b07a3701e98dc"
+    },
+    "pmaports": {
+      "url": "https://gitlab.postmarketos.org/postmarketOS/pmaports.git",
+      "commit": "86fd37f5fdd1892995514042d45a523c3bb11c00"
     }
   }
 }

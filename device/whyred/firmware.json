@@ -1,0 +1,54 @@
+{
+  "packaged": [
+    {
+      "path": "ath10k/WCN3990/hw1.0/board-2.bin",
+      "use": "Wi-Fi calibration of other phones; the driver takes the entry for board id ff when it has none for this phone",
+      "license": "LicenseRef-LICENSE.QualcommAtheros-ath10k",
+      "url": "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/6569e83cfaab540272bc7ae4a28957a00e9f8d1a/ath10k/WCN3990/hw1.0/board-2.bin",
+      "sha256": "c49d2f1894de6edc0ab0c8c9a17ca0328703747c49b6e9428f1de501c2c02c1d"
+    },
+    {
+      "path": "ath10k/WCN3990/hw1.0/firmware-5.bin",
+      "use": "which features the Wi-Fi driver may use",
+      "license": "LicenseRef-LICENSE.QualcommAtheros-ath10k",
+      "url": "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/6569e83cfaab540272bc7ae4a28957a00e9f8d1a/ath10k/WCN3990/hw1.0/firmware-5.bin",
+      "sha256": "fef6539e0127579536bc977be57a90d018b83f2931fedc3a8870fbe38d6c4127"
+    },
+    {
+      "path": "qcom/a530_pfp.fw",
+      "use": "the graphics processor, once it is used",
+      "license": "LicenseRef-LICENSE.qcom",
+      "url": "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/6569e83cfaab540272bc7ae4a28957a00e9f8d1a/qcom/a530_pfp.fw",
+      "sha256": "7ab3cd917e1f875f6a8387f8bc5efcf11ce9c88542ef2fc3cbda7d4b7b163286"
+    },
+    {
+      "path": "qcom/a530_pm4.fw",
+      "use": "the graphics processor, once it is used",
+      "license": "LicenseRef-LICENSE.qcom",
+      "url": "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/6569e83cfaab540272bc7ae4a28957a00e9f8d1a/qcom/a530_pm4.fw",
+      "sha256": "6419f35956ec7307af83723fedfba752520bacd8389eda0d0120e185e4cb1d3f"
+    }
+  ],
+  "on_the_phone": [
+    {
+      "path": "mba.mbn",
+      "partition": "modem",
+      "use": "starts the modem processor, which runs the Wi-Fi radio"
+    },
+    {
+      "path": "modem.mdt",
+      "partition": "modem",
+      "use": "the modem processor's program, with its modem.bNN parts"
+    },
+    {
+      "path": "wlanmdsp.mbn",
+      "partition": "modem",
+      "use": "the Wi-Fi radio's program"
+    },
+    {
+      "path": "a512_zap.mbn",
+      "partition": null,
+      "use": "the graphics processor, once it is used; its place on the phone is not confirmed"
+    }
+  ]
+}

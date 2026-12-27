@@ -22,9 +22,10 @@ pure kernel_step(target: registry.Target, board: Str) -> task_runner.Step {
 
 pure build_step(target: registry.Target) -> task_runner.Step {
   let kernel = if target.kernel != null { [f"kernel-{target.name}"] } else { [] }
+  let firmware = if target.name == "whyred" { ["firmware-whyred"] } else { [] }
   task_runner.Step(
     name: f"build-{target.name}",
-    needs: ["native-tools", @kernel],
+    needs: ["native-tools", @kernel, @firmware],
     resources: ["android-tree"],
     effects: [.Write],
     action: .Argv(tool("aosp", ["build", target.name])),
@@ -62,6 +63,36 @@ let catalog = task_runner.Catalog(
       resources: ["android-tree"],
       effects: [.Network, .Write, .Delete],
       action: .Argv(tool("aosp", ["sync"])),
+    ),
+    task_runner.Step(
+      name: "firmware-whyred",
+      needs: [],
+      resources: ["firmware"],
+      effects: [.Network, .Write, .Delete],
+      action: .Argv(tool("firmware", ["whyred"])),
+    ),
+    @[
+      task_runner.Step(
+        name: f"check-{phone}",
+        needs: [f"build-{phone}"],
+        resources: ["android-tree"],
+        effects: [.Write, .Delete],
+        action: .Argv(tool("inspect", [phone])),
+      ) for phone in ["jfltespr", "whyred"]
+    ],
+    task_runner.Step(
+      name: "ndk-whyred",
+      needs: ["build-whyred"],
+      resources: ["android-tree"],
+      effects: [.Write],
+      action: .Argv(tool("aosp", ["build", "whyred", "ndk"])),
+    ),
+    task_runner.Step(
+      name: "mesa-whyred",
+      needs: ["ndk-whyred"],
+      resources: ["android-tree"],
+      effects: [.Write, .Delete],
+      action: .Argv(tool("mesa", [])),
     ),
     task_runner.Step(
       name: "native-tools",
@@ -155,9 +186,14 @@ let catalog = task_runner.Catalog(
     task_runner.Task(name: "boot-virtual-armv7", summary: "Boot that product at 2 GiB under QEMU emulation with the same checks as the x86-64 one", targets: ["boot-virtual-armv7"]),
     task_runner.Task(name: "kernel-jfltespr", summary: "Build the phone's kernel and device tree", targets: ["kernel-jfltespr"]),
     task_runner.Task(name: "build-jfltespr", summary: "Build the images for the phone itself, which fails when one exceeds its partition", targets: ["build-jfltespr"]),
-    task_runner.Task(name: "kernel-virtual-arm64", summary: "Build the 64-bit ARM virtual phone's kernel from the SDM660 community's source", targets: ["kernel-virtual-arm64"]),
+    task_runner.Task(name: "kernel-virtual-arm64", summary: "Build the 64-bit ARM virtual phone's kernel from whyred's source", targets: ["kernel-virtual-arm64"]),
     task_runner.Task(name: "build-virtual-arm64", summary: "Build the 64-bit ARM Android product", targets: ["build-virtual-arm64"]),
     task_runner.Task(name: "boot-virtual-arm64", summary: "Boot that product at 2 GiB under QEMU emulation with the same checks as the ARMv7 one", targets: ["boot-virtual-arm64"]),
+    task_runner.Task(name: "kernel-whyred", summary: "Build the Redmi Note 5's kernel and the device tree of each display panel", targets: ["kernel-whyred"]),
+    task_runner.Task(name: "build-whyred", summary: "Build the images for the Redmi Note 5, which fails when one exceeds its partition", targets: ["build-whyred"]),
+    task_runner.Task(name: "check-whyred", summary: "Take those images apart and check them against the phone's bootloader, partitions, firmware and exclusions", targets: ["check-whyred"]),
+    task_runner.Task(name: "mesa-whyred", summary: "Compile Mesa's driver for the Redmi Note 5's graphics processor, apart from the images", targets: ["mesa-whyred"]),
+    task_runner.Task(name: "check-jfltespr", summary: "The same checks for the SPH-L720's images", targets: ["check-jfltespr"]),
     task_runner.Task(name: "probe-virtual-armv7", summary: "Boot the ARMv7 kernel under QEMU and run the kernel and binder probes", targets: ["probe-virtual-armv7"]),
     task_runner.Task(name: "probe-virtual-arm64", summary: "Boot the ARM64 kernel under QEMU and run the kernel and binder probes", targets: ["probe-virtual-arm64"]),
     task_runner.Task(name: "report-virtual-arm64", summary: "Run the phones' diagnostic boot program on that kernel", targets: ["report-virtual-arm64"]),

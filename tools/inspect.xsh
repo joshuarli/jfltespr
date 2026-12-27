@@ -1,0 +1,214 @@
+##! Checks a phone's finished images without the phone: takes them apart in the build container and compares what is inside with what the phone, its bootloader and this project's rules need. Prints one line for each check and writes them to `inspect/TARGET/report.json` in the cache.
+
+use host
+use layout
+use registry
+
+type Check = {name: Str, passed: Bool, detail: Str}
+
+let root = host.repository()?
+let cache = host.cache()?
+
+proc unpack(target: registry.Target, rules: layout.Layout, board: Str, place: Path) {
+  run rm -rf -- $place
+  place.parent().mkdir()
+  let product = f"/work/out/{target.output}/target/product/{target.device}"
+  let box = host.Container(
+    rootfs: fp"{cache}/rootfs",
+    binds: [host.Bind(source: cache, path: "/work", writable: true), host.Bind(source: root, path: "/repo", writable: false)],
+    environment: {PATH: "/usr/sbin:/usr/bin:/sbin:/bin", HOME: "/tmp", LANG: "C.UTF-8", TMPDIR: "/work/tmp"},
+    cwd: "/work",
+    network: false,
+  )
+  let command = [
+    "/bin/sh",
+    "/repo/tools/inspect/unpack.sh",
+    product,
+    f"/work/out/{target.output}/host/linux-x86/bin",
+    if rules.panels.is_empty() { product } else { f"/work/phone/{target.name}" },
+    f"/work/kernel/out-{board}",
+    f"/work/inspect/{target.name}",
+  ]
+  host.logged(host.budgeted(host.admits(), "jf-inspect", "4G", "90m", host.container_argv(box, command)), fp"{cache}/logs/{target.name}-inspect.log")
+}
+
+pure checked(name: Str, wrong: List[Str], right: Str) -> Check {
+  Check(name:, passed: wrong.is_empty(), detail: if wrong.is_empty() { right } else { wrong.join("; ") })
+}
+
+## The boot image PARTS, for the display panel PANEL, against what the bootloader accepts.
+proc boot_image(parts: Path, rules: layout.Layout, panel: Str) -> Result[List[Check], Error] {
+  let name = parts.name()
+  let header = fp"{parts}/header".read_text()?
+  let missing = [f"no '{line}'" for line in rules.header if line not in header]
+  let size = fp"{parts}/size".read_text()?.trim() as Int
+  let trees = [entry.name for entry in fs.children(parts)? if entry.name.ends_with(".dts")]
+  let compatible = if trees.len() == 1 {
+    [line.trim() for line in fp"{parts}/{trees[0]}".read_lines()? if line.trim().starts_with("compatible = ")][0]
+  } else { "" }
+  let wanted = rules.compatible.replace("PANEL", with: panel)
+  let stage = [file for file in ["init", f"system/etc/fstab.{rules.hardware}"] if ! fp"{parts}/files/{file}".exists()? and ! (fp"{parts}/files/{file}".is_symlink() ?? false)]
+  Ok([
+    checked(f"{name}: header", missing, "page size and addresses as the bootloader expects"),
+    checked(
+      f"{name}: size",
+      if size <= rules.boot { [] } else { [f"{size} bytes do not fit {rules.boot}"] },
+      f"{size} of {rules.boot} bytes",
+    ),
+    checked(
+      f"{name}: round trip",
+      if fp"{parts}/round-trip".read_text()?.trim() == "same" { [] } else { ["packing the parts again gives another image"] },
+      "unpacked and packed again without a change",
+    ),
+    checked(
+      f"{name}: device tree",
+      if f"\"{wanted}\"" in compatible { [] } else { [f"{trees.len()} trees, not one for {wanted}: {compatible}"] },
+      compatible,
+    ),
+    checked(f"{name}: ramdisk", [f"no {file}" for file in stage], "has init and the first-stage fstab"),
+  ])
+}
+
+proc partitions(place: Path, rules: layout.Layout) -> Result[Check, Error] {
+  var wrong: List[Str] = []
+  var right: List[Str] = []
+  var total = 0
+  for line in fp"{place}/sizes".read_lines()? {
+    let fields = line.fields()
+    let size = fields[1] as Int
+    total += size
+    match rules.partitions.get(fields[0]) {
+      Ok(limit) => {
+        right += [f"{fields[0]} {size} of {limit}"]
+        if size > limit { wrong += [f"{fields[0]} has {size} bytes, more than its {limit}"] }
+      }
+      Err(_) => if rules.shared == null { wrong += [f"{fields[0]} has no partition"] }
+    }
+  }
+  if rules.shared != null {
+    right += [f"{total} of {rules.shared ?? 0} together"]
+    if total > (rules.shared ?? 0) { wrong += [f"{total} bytes together, more than {rules.shared ?? 0}"] }
+  }
+  checked("partitions", wrong, right.join(", "))
+}
+
+## Every file below a `firmware` directory, against the manifest. Any other firmware in the images came from somewhere unrecorded.
+proc firmware(place: Path, target: registry.Target) -> Result[Check, Error] {
+  let manifest = layout.firmware(root, target.device)?
+  let vendor = fp"{place}/root/vendor/firmware"
+  var wrong: List[Str] = []
+  for file in manifest.packaged {
+    let found = fp"{vendor}/{file.path}"
+    if ! found.exists()? { wrong += [f"{file.path} is missing"]; continue }
+    if hash.sha256(found)?.hex() != file.sha256 { wrong += [f"{file.path} is not the locked file"] }
+  }
+  let known = [file.path for file in manifest.packaged]
+  if vendor.exists()? {
+    for entry in fs.walk(vendor, gitignore: false, hidden: true)? |> where .kind == "file" {
+      let relative = f"{entry.path}".split("/vendor/firmware/")[1]
+      if relative not in known { wrong += [f"{relative} is not in the manifest"] }
+    }
+  }
+  checked("firmware", wrong, f"{known.len()} files, all with the locked hash; {manifest.on_the_phone.len()} more come from the phone")
+}
+
+## The packages in the images against the list of the virtual phone, which runs the same product.
+proc packages(place: Path) -> Result[Check, Error] {
+  let excluded = [line.trim().split("\"")[1] for line in fp"{root}/device/common/Android.bp".read_lines()? if line.trim().starts_with("\"") and line.trim().ends_with("\",")]
+  var found: List[Str] = []
+  for partition in ["system/system", "system_ext", "product", "vendor"] {
+    for kind in ["app", "priv-app"] {
+      let directory = fp"{place}/root/{partition}/{kind}"
+      if directory.exists()? { found += [entry.name for entry in fs.children(directory)?] }
+    }
+  }
+  let present = [name for name in excluded if name in found]
+  checked(
+    "packages",
+    [@[f"{name} is excluded" for name in present], @if found.len() < 20 { [f"only {found.len()} packages"] } else { [] }],
+    f"{found.len()} packages, none of the {excluded.len()} excluded ones",
+  )
+}
+
+proc features(place: Path) -> Result[Check, Error] {
+  let declared = [line.split("\"")[1] for line in fp"{root}/device/common/exclusions.xml".read_lines()? if "<unavailable-feature" in line]
+  let installed = fp"{place}/root/vendor/etc/permissions/jfltespr_exclusions.xml"
+  let same = installed.exists()? and installed.read_text()? == fp"{root}/device/common/exclusions.xml".read_text()?
+  checked("features", if same { [] } else { ["the image lacks the list of absent features"] }, f"{declared.len()} declared absent")
+}
+
+## Libraries that a program names and no image or package holds.
+proc libraries(place: Path) -> Result[Check, Error] {
+  var held: Map[Bool] = {}
+  for tree in ["root", "apex"] {
+    for entry in fs.walk(fp"{place}/{tree}", gitignore: false, hidden: true)? { held[entry.name] = true }
+  }
+  let lines = fp"{place}/needed".read_lines()?
+  var wrong: Map[Str] = {}
+  for line in lines {
+    let fields = line.split(" ")
+    if held.get(fields[1]) is Err(_) { wrong[fields[1]] = fields[0].split("/inspect/")[1] }
+  }
+  checked("libraries", [f"{key} is missing, which {value} needs" for {key, value} in wrong], f"{lines.len()} references, all present")
+}
+
+## Programs that the vendor side has init start and that are missing. The system side is Android's own and runs in the virtual phones.
+## Android defines some services once for each word size and starts the one that fits, so one of the pair is enough.
+proc services(place: Path) -> Result[Check, Error] {
+  let packages = [entry.name.replace(".apex", with: "") for entry in fs.children(fp"{place}/root/vendor/apex")?]
+  let sources = [fp"{place}/root/vendor/etc/init", @[fp"{place}/apex/{name}/etc" for name in packages if fp"{place}/apex/{name}/etc".exists()?]]
+  var held: Map[Bool] = {}
+  var programs: Map[Str] = {}
+  for source in sources {
+    for entry in fs.walk(source, gitignore: false, hidden: true)? |> where .kind == "file" {
+      continue unless entry.name.ends_with("rc")
+      for line in entry.path.read_lines()? {
+        let fields = line.fields()
+        continue unless fields.len() >= 3 and fields[0] == "service"
+        let program = fields[2]
+        let real = if program.starts_with("/system/") {
+          fp"{place}/root/system{program}"
+        } else if program.starts_with("/apex/") {
+          fp"{place}{program}"
+        } else {
+          fp"{place}/root{program}"
+        }
+        let name = fields[1].replace("32", with: "").replace("64", with: "")
+        programs[name] = program
+        if real.exists()? or (real.is_symlink() ?? false) { held[name] = true }
+      }
+    }
+  }
+  let wrong = [f"{key} starts {value}, which is missing" for {key, value} in programs if held.get(key) is Err(_)]
+  checked("services", wrong, f"{[key for {key, value: _} in programs].len()} on the vendor side, each with its program")
+}
+
+proc interfaces(place: Path) -> Result[Check, Error] {
+  let text = fp"{place}/vintf".read_text()?.trim()
+  checked("interfaces", if text.lines()[-1] == "COMPATIBLE" { [] } else { [text] }, "Android and the vendor side accept each other's interfaces")
+}
+
+cli main(name: Str) {
+  guard let target = registry.find(name) else { fail f"unknown target {name}; one of {registry.names()}" }
+  guard let rules = layout.layout(target.name) else { fail f"{name} is not a phone" }
+  guard let board = target.kernel else { fail f"{name} has no kernel" }
+  let place = fp"{cache}/inspect/{target.name}"
+  unpack(target, rules, board, place)
+  var checks: List[Check] = []
+  let images = fs.children(fp"{place}/boot")? |> sort-by .name
+  let expected = if rules.panels.is_empty() { 1 } else { rules.panels.len() }
+  if images.len() != expected { checks += [Check(name: "boot images", passed: false, detail: f"{images.len()}, not {expected}")] }
+  for image in images { checks += boot_image(image.path, rules, image.name.split("-")[-1])? }
+  checks += [
+    partitions(place, rules)?,
+    firmware(place, target)?,
+    packages(place)?,
+    features(place)?,
+    libraries(place)?,
+    services(place)?,
+    interfaces(place)?,
+  ]
+  for check in checks { print f"{if check.passed { "PASS" } else { "FAIL" }} {check.name}: {check.detail}" }
+  fp"{place}/report.json".write(json.encode({target: target.name, hardware: "not tested", checks: checks})?)
+  exit 1 unless checks |> all { .passed }
+}
