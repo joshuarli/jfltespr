@@ -8,12 +8,13 @@ export PATH="$2:$PATH"
 boots=$3
 kernel=$4
 dest=$5
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 mkdir -p "$dest/root" "$dest/apex" "$dest/boot"
 
 for partition in system system_ext product vendor; do
     image=$product/$partition.img
     [ -e "$image" ] || continue
-    printf '%s %s\n' "$partition" "$(stat -c %s "$image")" >> "$dest/sizes"
+    printf '%s %s\n' "$partition" "$(wc -c < "$image")" >> "$dest/sizes"
     fsck.erofs --extract="$dest/root/$partition" --no-preserve "$image" > /dev/null
 done
 root=$dest/root
@@ -34,40 +35,25 @@ for image in "$boots"/boot*.img; do
     unpack_bootimg --boot_img "$image" --out "$parts" > "$parts/header"
     unpack_bootimg --boot_img "$image" --out "$parts" --format mkbootimg -0 > "$parts/arguments"
     xargs -0 mkbootimg --output "$parts/repacked" < "$parts/arguments"
-    size=$(stat -c %s "$parts/repacked")
+    size=$(wc -c < "$parts/repacked")
     if cmp -s -n "$size" "$image" "$parts/repacked"; then echo same; else echo different; fi > "$parts/round-trip"
-    stat -c %s "$image" > "$parts/size"
+    wc -c < "$image" > "$parts/size"
     mkdir "$parts/files"
-    (cd "$parts/files" && lz4 -dc ../ramdisk | cpio -idm --quiet --no-absolute-filenames -f 'dev/*')
-    python3 - "$parts/kernel" "$parts" << 'END'
-import pathlib, sys, zlib
-data = pathlib.Path(sys.argv[1]).read_bytes()
-out = pathlib.Path(sys.argv[2])
-start = 0
-if data[:2] == b"\x1f\x8b":
-    inflate = zlib.decompressobj(31)
-    (out / "Image").write_bytes(inflate.decompress(data) + inflate.flush())
-    start = len(data) - len(inflate.unused_data)
-trees = []
-at = data.find(b"\xd0\x0d\xfe\xed", start)
-while at >= 0:
-    size = int.from_bytes(data[at + 4:at + 8], "big")
-    if at + size <= len(data) and data[at + 20:at + 24] == b"\0\0\0\x11":
-        trees.append(data[at:at + size])
-        at += size
-    else:
-        at += 4
-    at = data.find(b"\xd0\x0d\xfe\xed", at)
-for number, tree in enumerate(trees):
-    (out / f"{number}.dtb").write_bytes(tree)
-END
+    lz4 -dcq "$parts/ramdisk" > "$parts/ramdisk.cpio"
+    (cd "$parts/files" && cpio -idm --quiet --no-absolute-filenames -f 'dev/*' < ../ramdisk.cpio)
+    python3 "$here/split_kernel.py" "$parts/kernel" "$parts"
     for tree in "$parts"/*.dtb; do
         "$kernel/scripts/dtc/dtc" -q -I dtb -O dts -o "${tree%.dtb}.dts" "$tree"
     done
 done
 
 find "$root" "$dest/apex" -type f -exec sh -c '
+    set -eu
+    dynamic=$1
+    shift
     for file; do
         [ "$(head -c 4 "$file" | tail -c 3)" = ELF ] || continue
-        readelf -dW "$file" 2> /dev/null | sed -n "s/.*(NEEDED).*\[\(.*\)\]/\1/p" | while read -r library; do printf "%s %s\n" "$file" "$library"; done
-    done' files {} + > "$dest/needed"
+        readelf -dW "$file" > "$dynamic"
+        awk -v file="$file" "/\(NEEDED\)/ { gsub(/.*\[|\].*/, \"\"); print file, \$0 }" "$dynamic"
+    done' files "$dest/dynamic" {} + > "$dest/needed"
+rm "$dest/dynamic"

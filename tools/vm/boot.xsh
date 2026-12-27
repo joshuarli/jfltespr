@@ -3,7 +3,7 @@
 use phone
 use vm
 
-let arch = args[0]
+let arch = args[0].require(phone.Arch)?
 let kernel = fp"{args[1]}"
 let initrd = fp"{args[2]}"
 let memory = args[3] as Int

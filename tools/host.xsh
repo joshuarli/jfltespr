@@ -61,19 +61,23 @@ export proc checked_out(url: Str, commit: Str, dest: Path) [fs, process, error] 
   run mv $partial $dest
 }
 
-## Download URL as DEST, and remove it and fail when its SHA-256 is another. Does nothing when DEST holds the locked file already.
+## Download URL as DEST, which appears only once its SHA-256 is the locked one. Does nothing when DEST holds the locked file already.
 export proc downloaded(url: Str, sha256: Str, dest: Path) [fs, process, error] -> Result[Unit, Error] {
-  dest.parent().mkdir()
-  if ! dest.exists() {
-    let download = fp"{dest}.download"
-    run curl --fail --location --proto =https --output $download $url
-    run mv $download $dest
+  if dest.exists() {
+    return when hash.sha256(dest)?.hex() == sha256
+    dest.remove()
   }
 
-  let digest = hash.sha256(dest)?.hex()
-  return when digest == sha256
-  dest.remove()
-  fail f"{url} has SHA-256 {digest}, not the locked one"
+  dest.parent().mkdir()
+  let download = fp"{dest}.download"
+  run curl --fail --location --proto =https --output $download $url
+  let digest = hash.sha256(download)?.hex()
+  if digest != sha256 {
+    download.remove()
+    fail f"{url} has SHA-256 {digest}, not the locked one"
+  }
+
+  run mv $download $dest
 }
 
 ## Download the archive at URL, check its SHA-256, and unpack it without its top directory as DEST. Does nothing when DEST exists.

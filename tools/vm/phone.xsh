@@ -6,13 +6,16 @@ const consoles = 20
 ## QEMU's monitor. Pipes keep it out of the guest's reach, which a network port would not be. They are in the phone's own directory, because all containers share `/tmp`.
 export const monitor = p"monitor"
 
+## The guest's processor architecture, by the same names as in the target registry, which the VM image does not hold.
+export enum Arch: Str { Arm = "arm", Arm64 = "arm64" }
+
 ## What executes the guest: Apple's hypervisor, or QEMU's own translation.
 export enum Accelerator: Str { Hvf = "hvf", Tcg = "tcg" }
 
 ## The accelerator this host has for ARCH. No hypervisor here runs the 32-bit phone.
-export proc accelerator(arch: Str) [process, error] -> Result[Accelerator, Error] {
+export proc accelerator(arch: Arch) [process, error] -> Result[Accelerator, Error] {
   let machine = (run.text uname -sm).trim()
-  Ok(if arch == "arm64" and machine == "Darwin arm64" { .Hvf } else { .Tcg })
+  Ok(if arch == .Arm64 and machine == "Darwin arm64" { .Hvf } else { .Tcg })
 }
 
 ## How much longer than on hardware everything may take.
@@ -23,17 +26,17 @@ export pure patience(accelerator: Accelerator) -> Int {
 ## The guest's screen in pixels, held upright.
 export type Screen = {width: Int, height: Int}
 
-## ARCH is the processor, `arm` or `arm64`, and ACCELERATOR executes it. A LOCKED one runs a real phone's images, whose adb has to be opened over the serial console. The rest are the guest's memory in MiB, its vCPUs, its screen in pixels, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
-export type Phone = {arch: Str, accelerator: Accelerator, locked: Bool, memory: Int, cores: Int, screen: Screen, device: android.Device, seconds: Int}
+## ACCELERATOR executes the guest. A LOCKED one runs a real phone's images, whose adb has to be opened over the serial console. The rest are the guest's memory in MiB, its vCPUs, its screen in pixels, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
+export type Phone = {arch: Arch, accelerator: Accelerator, locked: Bool, memory: Int, cores: Int, screen: Screen, device: android.Device, seconds: Int}
 
 ## The QEMU program for ARCH.
-export pure program(arch: Str) -> Str {
-  if arch == "arm64" { "qemu-system-aarch64" } else { "qemu-system-arm" }
+export pure program(arch: Arch) -> Str {
+  if arch == .Arm64 { "qemu-system-aarch64" } else { "qemu-system-arm" }
 }
 
 ## The processor the guest sees: the host's own under a hypervisor, else the one QEMU emulates for ARCH. The 64-bit one is the smaller core of whyred's SDM636.
-export pure processor(arch: Str, accelerator: Accelerator) -> Str {
-  if accelerator == .Hvf { "host" } else if arch == "arm64" { "cortex-a53" } else { "cortex-a15" }
+export pure processor(arch: Arch, accelerator: Accelerator) -> Str {
+  if accelerator == .Hvf { "host" } else if arch == .Arm64 { "cortex-a53" } else { "cortex-a15" }
 }
 
 # On a Mac no container cuts the guest off, so QEMU does, and passes on only the test server that android.xsh starts.

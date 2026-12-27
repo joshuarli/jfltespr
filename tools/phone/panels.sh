@@ -6,19 +6,21 @@ set -eu
 image=$1
 export PATH="$2:$PATH"
 kernels=$3
-dest=$4
+finished=$4
+dest=$finished.partial
 shift 4
 rm -rf "$dest"
 mkdir -p "$dest/parts"
 unpack_bootimg --boot_img "$image" --out "$dest/parts" --format mkbootimg -0 > "$dest/arguments"
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 sh "$here/../vm/build_probe.sh" arm64 "$here/report_init.c" "$dest/parts/report"
+# mkbootimg takes the last value of an option it is given twice.
+{ cat "$dest/arguments"; printf '%s\0' --cmdline 'console=tty0 rdinit=/init' --ramdisk "$dest/parts/report"; } > "$dest/report-arguments"
 for panel; do
     cp "$kernels/Image.gz-dtb-$panel" "$dest/parts/kernel"
     xargs -0 mkbootimg --output "$dest/boot-$panel.img" < "$dest/arguments"
-    # The inner shell expands its own arguments.
-    # shellcheck disable=SC2016
-    xargs -0 sh -c 'out=$1 ramdisk=$2; shift 2; exec mkbootimg "$@" --cmdline "console=tty0 rdinit=/init" --ramdisk "$ramdisk" --output "$out"' \
-        report "$dest/report-$panel.img" "$dest/parts/report" < "$dest/arguments"
+    xargs -0 mkbootimg --output "$dest/report-$panel.img" < "$dest/report-arguments"
 done
-rm -r "$dest/parts" "$dest/arguments"
+rm -r "$dest/parts" "$dest/arguments" "$dest/report-arguments"
+rm -rf "$finished"
+mv "$dest" "$finished"

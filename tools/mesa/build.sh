@@ -47,13 +47,16 @@ DESTDIR=$PWD/install python3 -B /meson/meson.py install -C build --no-rebuild > 
 
 # Only libraries Android gives to vendor processes, or built here, may be needed.
 allowed=' libc.so libm.so libdl.so liblog.so libz.so libcutils.so libhardware.so libnativewindow.so libsync.so '
-find install -type f -name '*.so' | sort > built
+find install -type f -name '*.so' > unsorted
+sort unsorted > built
 while read -r library; do allowed="$allowed$(basename "$library") "; done < built
 while read -r library; do
-    /clang/bin/llvm-readelf -d "$library" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' > needed
+    /clang/bin/llvm-readelf -d "$library" > dynamic
+    sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' dynamic > needed
     while read -r name; do
         case $allowed in *" $name "*) ;; *) printf '%s needs %s\n' "$library" "$name" >&2; exit 1 ;; esac
     done < needed
-    printf '%s %s needs %s\n' "$(sha256sum "$library" | cut -c1-64)" "${library#install}" "$(tr '\n' ' ' < needed)"
+    digest=$(sha256sum "$library")
+    printf '%s %s needs %s\n' "${digest%% *}" "${library#install}" "$(tr '\n' ' ' < needed)"
 done < built > libraries.txt
 grep -q libgallium_dri libraries.txt

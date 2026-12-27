@@ -3,7 +3,7 @@
 use android
 use phone
 
-let arch = args[0]
+let arch = args[0].require(phone.Arch)?
 let memory = args[1] as Int
 let cores = args[2] as Int
 const place = p"results"

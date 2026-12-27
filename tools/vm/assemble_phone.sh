@@ -36,8 +36,16 @@ cp --sparse=always "$dest/empty-data.img" "$dest/data.img"
 "$tools/unpack_bootimg" --boot_img "$boot" --out "$dest/boot" > "$dest/boot.header"
 cp "$dest/boot/ramdisk" "$dest/initrd.img"
 {
-    sed -n 's/^command line args: //p' "$dest/boot.header" | tr ' ' '\n' | grep '^androidboot\.' | grep -v '^androidboot\.boot_devices=' |
-        sed 's/=\(.*\)/ = "\1"/'
+    awk '
+        /^command line args: / {
+            for (i = 1; i <= NF; i++) {
+                if ($i !~ /^androidboot\./ || $i ~ /^androidboot\.boot_devices=/) continue
+                at = index($i, "=")
+                printf "%s = \"%s\"\n", substr($i, 1, at - 1), substr($i, at + 1)
+                found = 1
+            }
+        }
+        END { exit !found }' "$dest/boot.header"
     cat << EOF
 androidboot.boot_devices = "4010000000.pcie"
 androidboot.serialno = "REHEARSAL0"

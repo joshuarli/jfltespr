@@ -17,5 +17,7 @@ case $arch in
 esac
 "$@" -D_GNU_SOURCE -O2 -Wall -Wextra -Werror -static -o "$work/root/init" "$source"
 cd "$work/root"
+chmod 755 . dev init proc sys
+TZ=UTC0 touch -t 197001010000 . dev init proc sys
 printf '%s\n' . ./dev ./init ./proc ./sys | cpio -o -H newc --quiet --reproducible > "$work/cpio"
 gzip -n < "$work/cpio" > "$out"
