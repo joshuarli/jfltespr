@@ -12,6 +12,7 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `boot-virtual-x86_64` | The unmodified GrapheneOS emulator product booted headless at 2 GiB, with the checks below |
 | `boot-virtual-armv7` | The 32-bit ARM phone product booted at 2 GiB on QEMU's emulated Cortex-A15, with the same checks |
 | `boot-virtual-arm64` | The 64-bit ARM phone product on an emulated Cortex-A53, with the same checks |
+| `build-virtual-arm64-webview`, `boot-virtual-arm64-webview` | The same phone with a WebView, a variant described below |
 | `kernel-jfltespr` | The phone's kernel with its device tree appended, checked against the space below the ramdisk |
 | `build-jfltespr` | The phone's Android images, including a boot image that fits its 10 MiB partition |
 | `kernel-whyred`, `build-whyred` | The Redmi Note 5 Pro's kernel, Android images, and a boot image for each display panel |
@@ -90,6 +91,10 @@ Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB 
 - The run goes through first-boot setup by tapping its buttons, as an owner would, and fails when that does not end on a home screen with Files and Settings. Then it turns the lock screen off, which a slow guest would otherwise show between two checks.
 - `/data` has file-based encryption without the metadata encryption above it, because mainline Linux has no `dm-default-key`.
 
+## The variant with a WebView
+
+`virtual-arm64-webview` is `virtual-arm64` plus GrapheneOS's own WebView, Vanadium, from the locked tree. It still has no browser. It exists because Google's sign-in page is drawn in a WebView, so nobody can sign in on the default product; the [report on the Redmi Note 5 Pro](../compatibility/whyred.md) has the evidence. It departs from the product the README describes and never replaces it. A product becomes this variant by setting `JFLTESPR_WEBVIEW` before it inherits the shared part. There is none for 32-bit ARM, for which GrapheneOS builds no Vanadium.
+
 ## The products for real phones
 
 `device/jfltespr` is the product for the SPH-L720 and `device/whyred` the one for the Redmi Note 5 Pro. Every product takes its system half from `device/common/system.mk`. The real phones also share their hardware services, which use only standard kernel interfaces, through `phone.mk` and `BoardConfigPhone.mk` there. A board's own directory holds its partitions, kernel image, firmware and device paths. Nothing has run on a phone, so no image may be flashed before the checks in the reports on the [SPH-L720](../compatibility/sph-l720.md) and the [Redmi Note 5 Pro](../compatibility/whyred.md), and the owner's approval.
@@ -108,7 +113,7 @@ The kernels with every driver built in ship no module. By default the kernel bui
 
 ## A phone with a network
 
-The boot checks run without a network. `sh bootstrap/buildlib-tasks tools/virt_arm.xsh --play` starts a second virtual phone that has one, to try Google Play. With `--target=virtual-arm64` it starts the ARM64 one, which uses `play-arm64` instead of `play`; `sh bootstrap/buildlib-tasks tools/play.xsh` fills its mirror with Google's unmodified packages from GrapheneOS's app repository, after checking the repository's signature. The phone keeps its data in `play/phone` in the cache, readable only by the user, and installs the Play packages found in `play/mirror`. Only the public internet is reachable: private address ranges are cut off, and nothing outside the container can reach the phone. Once the packages are installed, the phone's own adb port is closed too, because any app on the phone could use it. `--fresh` starts over with an empty phone.
+The boot checks run without a network. `sh bootstrap/buildlib-tasks tools/virt_arm.xsh --play` starts a second virtual phone that has one, to try Google Play. With `--target=virtual-arm64` it starts the ARM64 one, and with `--target=virtual-arm64-webview` its variant. Both use `play-arm64` instead of `play`, each with its own data; `sh bootstrap/buildlib-tasks tools/play.xsh` fills its mirror with Google's unmodified packages from GrapheneOS's app repository, after checking the repository's signature. The phone keeps its data in `play/phone` in the cache, readable only by the user, and installs the Play packages found in `play/mirror`. Only the public internet is reachable: private address ranges are cut off, and nothing outside the container can reach the phone. Once the packages are installed, the phone's own adb port is closed too, because any app on the phone could use it. `--fresh` starts over with an empty phone.
 
 The screen is on a VNC socket, and the command prints how to reach it over SSH. Move the pointer into the top left corner once, so that the phone's pointer meets the viewer's. The first session takes about 25 minutes until it is ready, later ones 4 to 5, and the phone stays sluggish for a while after that; the log says `adb closed` when it is ready. Type account credentials only on that screen; no tool here reads or stores them. Power the phone off from its own menu to end the session.
 

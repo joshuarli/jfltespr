@@ -145,11 +145,15 @@ proc roots(place: Path) -> Result[Check, Error] {
 }
 
 proc features(place: Path) -> Result[Check, Error] {
-  let source = fp"{root}/device/common/exclusions.xml".read_text()?
-  let declared = [line for line in source.lines() if "<unavailable-feature" in line]
-  let installed = fp"{place}/root/vendor/etc/permissions/jfltespr_exclusions.xml"
-  let same = installed.exists()? and installed.read_text()? == source
-  checked("features", if same { [] } else { ["the image lacks the list of absent features"] }, f"{declared.len()} declared absent")
+  var declared = 0
+  var wrong: List[Str] = []
+  for name in ["exclusions", "no_webview"] {
+    let source = fp"{root}/device/common/{name}.xml".read_text()?
+    let installed = fp"{place}/root/vendor/etc/permissions/jfltespr_{name}.xml"
+    declared += [line for line in source.lines() if "<unavailable-feature" in line].len()
+    if ! installed.exists()? or installed.read_text()? != source { wrong += [f"the image lacks {name}.xml, a list of absent features"] }
+  }
+  checked("features", wrong, f"{declared} declared absent")
 }
 
 ## Libraries that a program names and no image or package holds.

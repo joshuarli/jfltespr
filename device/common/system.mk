@@ -15,4 +15,11 @@ PRODUCT_PACKAGES += \
     jfltespr_launcher_overlay \
     jfltespr_settings_overlay
 
+# The default product has no WebView. A product that sets this ships GrapheneOS's own, and still no browser.
+ifeq ($(JFLTESPR_WEBVIEW),true)
+PRODUCT_PACKAGES += TrichromeWebView
+else
+PRODUCT_PACKAGES += jfltespr_no_webview
+endif
+
 PRODUCT_SOONG_ONLY := true

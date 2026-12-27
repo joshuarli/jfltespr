@@ -74,6 +74,17 @@ Each step ends with a decision. Steps 1 to 4 write nothing to the phone. The own
 
 `rmtfs` and `tqftpserv` restart over and over there, because the virtual phone has no modem processor.
 
+## Google Play
+
+Tried on the ARM64 virtual phone with a network, with Google's unmodified packages from GrapheneOS's app repository installed as ordinary sandboxed apps. No account was entered, so nothing beyond the sign-in page is known.
+
+| Product | Result |
+| --- | --- |
+| Default, no WebView | The Play Store reaches Google's servers and shows its own "Sign in" button. Pressing it crashes Play services in `WebViewFactory.getProvider`: Google draws the sign-in page in a WebView |
+| `virtual-arm64-webview` | Google's sign-in page appears and asks for an email address or phone number. The first try ended in a network error after minutes on the emulated processor; the second worked |
+
+So nobody can sign in to Google on the default product. The images for the phone are the default product. To give them a WebView, set `JFLTESPR_WEBVIEW` as the virtual variant does; whether to do so is the owner's decision.
+
 ## Questions only the phone can answer
 
 | Question | How it is answered |

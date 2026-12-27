@@ -62,7 +62,12 @@ proc check_exclusions() {
   let difference = run.capture --text diff fp"{place}/packages-listed.txt" fp"{place}/packages-found.txt"
   android.report(device, "packages", difference.status.ok, if difference.status.ok { f"{packages.lines().len()} as listed" } else { difference.stdout })
   let features = android.shell(device, "pm list features").lines()
-  let excluded = [line.split("\"")[1] for line in fp"{root}/device/common/exclusions.xml".read_lines()? if "<unavailable-feature" in line]
+  let webview = "package:app.vanadium.webview" in listed
+  let excluded = [
+    line.split("\"")[1]
+    for file in ["exclusions", @if webview { [] } else { ["no_webview"] }]
+    for line in fp"{root}/device/common/{file}.xml".read_lines()? if "<unavailable-feature" in line
+  ]
   let advertised = [name for name in excluded if f"feature:{name}" in features]
   android.report(device, "excluded features", advertised.is_empty() and excluded.len() > 0 and features.len() > 1, f"{advertised.len()} of {excluded.len()} advertised {advertised.join(" ")}")
   let processes = android.shell(device, "ps -A -o NAME").lines()

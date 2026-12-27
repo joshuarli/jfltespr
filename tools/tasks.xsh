@@ -128,6 +128,13 @@ let catalog = task_runner.Catalog(
       action: .Argv(tool("virt_arm", ["--target=virtual-arm64"])),
     ),
     task_runner.Step(
+      name: "boot-virtual-arm64-webview",
+      needs: ["build-virtual-arm64-webview", "apk-fixture-2"],
+      resources: ["arm64-guest"],
+      effects: [.Write, .Delete],
+      action: .Argv(tool("virt_arm", ["--target=virtual-arm64-webview"])),
+    ),
+    task_runner.Step(
       name: "probe-virtual-armv7",
       needs: ["kernel-virtual-armv7"],
       resources: ["armv7-guest"],
@@ -194,6 +201,12 @@ let catalog = task_runner.Catalog(
     task_runner.Task(name: "kernel-virtual-arm64", summary: "Build the 64-bit ARM virtual phone's kernel from whyred's source", targets: ["kernel-virtual-arm64"]),
     task_runner.Task(name: "build-virtual-arm64", summary: "Build the 64-bit ARM Android product", targets: ["build-virtual-arm64"]),
     task_runner.Task(name: "boot-virtual-arm64", summary: "Boot that product at 2 GiB under QEMU emulation with the same checks as the ARMv7 one", targets: ["boot-virtual-arm64"]),
+    task_runner.Task(
+      name: "build-virtual-arm64-webview",
+      summary: "Build the ARM64 variant that adds GrapheneOS's WebView, which Google sign-in needs, and departs from the default product",
+      targets: ["build-virtual-arm64-webview"],
+    ),
+    task_runner.Task(name: "boot-virtual-arm64-webview", summary: "Boot that variant with the same checks", targets: ["boot-virtual-arm64-webview"]),
     task_runner.Task(name: "kernel-whyred", summary: "Build the Redmi Note 5's kernel and the device tree of each display panel", targets: ["kernel-whyred"]),
     task_runner.Task(name: "build-whyred", summary: "Build the images for the Redmi Note 5, which fails when one exceeds its partition", targets: ["build-whyred"]),
     task_runner.Task(name: "check-whyred", summary: "Take those images apart and check them against the phone's bootloader, partitions, firmware and exclusions", targets: ["check-whyred"]),

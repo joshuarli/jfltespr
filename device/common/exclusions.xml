@@ -9,7 +9,6 @@
     <unavailable-feature name="android.software.backup" />
     <unavailable-feature name="android.software.device_lock" />
     <unavailable-feature name="android.software.print" />
-    <unavailable-feature name="android.software.webview" />
 
     <!-- These apps ship inside modules whose libraries every app loads at boot, so the module stays and only the app is left uninstalled. -->
     <install-in-user-type package="com.android.adservices.api">

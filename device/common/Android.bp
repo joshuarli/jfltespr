@@ -63,6 +63,14 @@ prebuilt_etc {
     ],
 }
 
+prebuilt_etc {
+    name: "jfltespr_no_webview",
+    src: "no_webview.xml",
+    filename: "jfltespr_no_webview.xml",
+    sub_dir: "permissions",
+    vendor: true,
+}
+
 runtime_resource_overlay {
     name: "jfltespr_launcher_overlay",
     manifest: "overlays/launcher/AndroidManifest.xml",
