@@ -88,7 +88,7 @@ The screen is on a VNC socket, and the command prints how to reach it over SSH. 
 
 ## Patches
 
-`patches/build` changes build tools and applies to every target. `patches/framework` applies only to the ARMv7 targets, so the emulator product stays unmodified GrapheneOS. `tools/aosp.xsh` switches the tree between the two before each build. `patches/kernel` applies to the locked Linux commit. The kernel build skips a patch that is already applied, so after editing one, delete the kernel checkout.
+`patches/build` changes build tools and applies to every target. `patches/mainline` is for every target with a mainline kernel, `patches/product` holds what the minimal product needs on any processor, and `patches/armv7` applies only to 32-bit ARM, so the emulator product stays unmodified GrapheneOS. The registry names the directories of each target, and `tools/aosp.xsh` leaves exactly those applied before each build. `patches/kernel/common` applies to every locked kernel, and the directories beside it to one. The kernel build skips a patch that is already applied, so after editing one, delete the kernel checkout.
 
 ## Trust
 

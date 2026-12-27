@@ -19,16 +19,16 @@ GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-b
 
 | Problem | Fix |
 | --- | --- |
-| The network BPF loader refuses 32-bit kernels | `patches/framework/0001`, explained below |
+| The network BPF loader refuses 32-bit kernels | `patches/armv7/0001`, explained below |
 | The product includes Vanadium, which is prebuilt for 64-bit only | `0002` leaves WebView and the browser out |
 | system_server raises its open-file limit above what a 32-bit zygote may have | `0003` keeps the 32-bit limit |
 | Secure app spawning recognizes only a 64-bit primary zygote, so no app starts | `0004` enables it for a 32-bit one, and stops sending apps to a compat zygote that exists only on 64-bit |
 | Shared memory uses the ashmem driver, which mainline Linux lacks | The product sets `sys.use_memfd` |
-| Apps cannot allocate display buffers | `patches/kernel/0001`, which Android's own kernels carry too |
-| The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/0002`, which Android's own kernels carry too |
-| `netd` aborts because BPF programs cannot store per-socket data: in Linux 7.2, unlike 6.18, that storage uses an allocator that refuses processors without a double-width compare-and-swap | `patches/kernel/0003` lets it refuse only inside non-maskable interrupts, the one case it guards against |
-| Android cannot put apps in its foreground and background processor groups, so all compete equally | `patches/kernel/0004`, which Android's own kernels carry too |
-| The kernel panics after about half an hour, when an app asks for the state of a display fence that is just being signalled | `patches/kernel/0005` lets the assertion there accept a finished fence |
+| Apps cannot allocate display buffers | `patches/kernel/common/0001`, which Android's own kernels carry too |
+| The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/common/0002`, which Android's own kernels carry too |
+| `netd` aborts because BPF programs cannot store per-socket data: in Linux 7.2, unlike 6.18, that storage uses an allocator that refuses processors without a double-width compare-and-swap | `patches/kernel/apq8064/0001` lets it refuse only inside non-maskable interrupts, the one case it guards against |
+| Android cannot put apps in its foreground and background processor groups, so all compete equally | `patches/kernel/common/0003`, which Android's own kernels carry too |
+| The kernel panics after about half an hour, when an app asks for the state of a display fence that is just being signalled | `patches/kernel/common/0004` lets the assertion there accept a finished fence |
 | The image check knows no kernel newer than 6.18 | `0007` skips the kernel part of that check on 32-bit products |
 
 Three more patches come from the minimal product, not from the processor. GrapheneOS's setup wizard assumes a backup app (`0006`) and a fingerprint or face sensor (`0008`), and it treats skipping the screen lock as going back (`0009`). `0005` hides the wallpaper entry when no picker is installed.
@@ -67,7 +67,7 @@ The loader also rejects any program that the kernel could not compile to machine
 
 The two `@funcs` programs that still fail use callbacks, which Linux allows only in compiled programs. The standard objects work, but upstream leaves the traffic accounting programs for Linux 6.12 and later out of them, because it expects such kernels to take the `@funcs` variants. Without those programs `netd` aborts and the phone reboots.
 
-`patches/framework/0001-netbpfload-armv7.patch` lifts the 32-bit checks, picks the standard objects, builds the missing programs into them and accepts interpreted programs, on ARMv7 only. With it and a kernel that keeps its BPF interpreter, `netd` starts. The probe fails when a program has no version for the running kernel.
+`patches/armv7/0001-netbpfload-armv7.patch` lifts the 32-bit checks, picks the standard objects, builds the missing programs into them and accepts interpreted programs, on ARMv7 only. With it and a kernel that keeps its BPF interpreter, `netd` starts. The probe fails when a program has no version for the running kernel.
 
 Interpreted accounting costs CPU time on every packet; how much has not been measured. Keeping the interpreter also departs from Android's base configuration, which requires `BPF_JIT_ALWAYS_ON` as a hardening measure. Adding atomics to the kernel's Arm JIT would remove most of both costs.
 
@@ -76,7 +76,7 @@ Interpreted accounting costs CPU time on every packet; how much has not been mea
 Compared with the 260 entries of the newest populated base fragment, `kernel/configs/b/android-6.12` (the 6.18 fragments are empty at this tag):
 
 - **`lineageos_jf_defconfig`, Linux 3.4.113:** 150 match. The gaps that no configuration can close include `BPF_SYSCALL`, `CGROUP_BPF`, `NET_CLS_BPF`, `ANDROID_BINDERFS`, `PSI`, `FS_VERITY`, `SYNC_FILE`, `XFRM_INTERFACE` and `USB_CONFIGFS`.
-- **`kernel/android-armv7.config`, Linux 7.2:** carries every entry that applies to an ARMv7 machine; `virt.config` and `jfltespr.config` add each board's drivers. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
+- **`kernel/android.config` and `kernel/android-arm.config`, Linux 7.2:** carry every entry that applies to an ARMv7 machine; the board files add drivers. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
 
 The virtual kernel boots under QEMU as `armv7l` with 32-bit userspace. The probe in `tests/armv7/probe_init.c` passes for binder protocol 8, hwbinder, binderfs, SELinux, bpffs, BPF maps, cgroup v2, seccomp filters, PSI, memfd sealing, userfaultfd and pidfd.
 

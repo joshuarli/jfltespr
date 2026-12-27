@@ -1,15 +1,16 @@
-##! Runs inside the VM image with internet access: starts the ARMv7 phone with its screen, keyboard and pointer on a VNC socket, installs the Play packages it lacks, and leaves the phone to the person at the other end until they power it off.
+##! Runs inside the VM image with internet access: starts the Arm phone with its screen, keyboard and pointer on a VNC socket, installs the Play packages it lacks, and leaves the phone to the person at the other end until they power it off.
 
 use android
 use phone
 
-let memory = args[0] as Int
-let cores = args[1] as Int
+let arch = args[0]
+let memory = args[1] as Int
+let cores = args[2] as Int
 const place = p"/run/results"
 # Google's packages, by the start of the directory their APK is in. Play services comes first because the store needs it.
 let packages = [{name: "com.google.android.gms", directory: "gms"}, {name: "com.android.vending", directory: "vending"}]
 let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10)
-let guest = phone.Phone(memory:, cores:, device:, seconds: 180)
+let guest = phone.Phone(arch:, memory:, cores:, device:, seconds: 180)
 
 place.mkdir()
 fp"{place}/checks.txt".write("")

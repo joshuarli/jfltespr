@@ -1,0 +1,120 @@
+##! Every build target and kernel this repository knows: the one place that maps a name to its architecture, sources, patches and artifacts.
+
+## A processor architecture, named as the kernel names it.
+export enum Arch: Str { Arm = "arm", Arm64 = "arm64", X86 = "x86_64" }
+
+## How a target's images are packed for whatever starts them: the Android emulator, QEMU without a bootloader, or a phone's own bootloader.
+export enum Packaging: Str { Emulator = "emulator", Qemu = "qemu", BootImage = "boot-image" }
+
+## One kernel build. SOURCE names an entry of `kernels` in the source lock. FRAGMENTS are files in `kernel/` laid over BASE, the source's own configuration.
+## With BUILTIN every driver BASE builds as a module is dropped unless a fragment asks for it. IMAGE is what the bootloader or QEMU loads, below the architecture's boot directory.
+export type Kernel = {
+  board: Str,
+  source: Str,
+  arch: Arch,
+  base: Str,
+  builtin: Bool,
+  fragments: List[Str],
+  goals: List[Str],
+  image: Str,
+}
+
+## One Android product. DEVICE is its directory in `device/` and its name in Android's build output. PATCHES are directories in `patches/`, applied in this order. MODULES are host tools built with it. MODEL is the phone it may be written to.
+export type Target = {
+  name: Str,
+  arch: Arch,
+  product: Str,
+  device: Str,
+  kernel: Str?,
+  patches: List[Str],
+  modules: List[Str],
+  packaging: Packaging,
+  model: Str?,
+}
+
+## Every kernel.
+export pure kernels() -> List[Kernel] {
+  [
+    Kernel(
+      board: "virt",
+      source: "apq8064",
+      arch: .Arm,
+      base: "multi_v7_defconfig",
+      builtin: false,
+      fragments: ["android", "android-arm", "virtio", "virt"],
+      goals: ["zImage"],
+      image: "zImage",
+    ),
+    Kernel(
+      board: "jfltespr",
+      source: "apq8064",
+      arch: .Arm,
+      base: "qcom-apq8064_defconfig",
+      builtin: true,
+      fragments: ["android", "android-arm", "jfltespr"],
+      goals: ["zImage", "qcom/qcom-apq8064-samsung-jfltespr.dtb"],
+      image: "zImage-dtb",
+    ),
+  ]
+}
+
+## Every target.
+export pure all() -> List[Target] {
+  [
+    Target(
+      name: "virtual-x86_64",
+      arch: .X86,
+      product: "sdk_phone64_x86_64",
+      device: "emu64x",
+      kernel: null,
+      patches: ["build"],
+      modules: ["adb", "sgdisk"],
+      packaging: .Emulator,
+      model: null,
+    ),
+    Target(
+      name: "virtual-armv7",
+      arch: .Arm,
+      product: "jfltespr_virt_arm",
+      device: "virt_arm",
+      kernel: "virt",
+      patches: ["build", "mainline", "product", "armv7"],
+      modules: ["sgdisk"],
+      packaging: .Qemu,
+      model: null,
+    ),
+    Target(
+      name: "jfltespr",
+      arch: .Arm,
+      product: "jfltespr_phone",
+      device: "jfltespr",
+      kernel: "jfltespr",
+      patches: ["build", "mainline", "product", "armv7"],
+      modules: [],
+      packaging: .BootImage,
+      model: "SPH-L720",
+    ),
+  ]
+}
+
+## The names of every target, for messages.
+export pure names() -> Str {
+  [target.name for target in all()].join(", ")
+}
+
+## The target called NAME.
+export pure find(name: Str) -> Target? {
+  for target in all() { return target when target.name == name }
+  null
+}
+
+## The kernel built for BOARD.
+export pure kernel(board: Str) -> Kernel? {
+  for entry in kernels() { return entry when entry.board == board }
+  null
+}
+
+## Where the kernel build of KERNEL, whose output is in OUT, leaves its images.
+export pure boot_directory(kernel: Kernel, out: Path) -> Path {
+  fp"{out}/arch/{kernel.arch}/boot"
+}

@@ -1,0 +1,12 @@
+prebuilt_etc {
+    name: "fstab.virt",
+    src: "fstab.virt",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "fstab.virt.vendor_ramdisk",
+    srcs: ["fstab.virt"],
+    dsts: ["fstab.virt"],
+    vendor_ramdisk: true,
+}

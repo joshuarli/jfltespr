@@ -78,3 +78,17 @@ runtime_resource_overlay {
     vendor: true,
     sdk_version: "current",
 }
+
+prebuilt_etc {
+    name: "init.phone.rc",
+    src: "init.phone.rc",
+    sub_dir: "init",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "ueventd.phone.rc",
+    src: "ueventd.phone.rc",
+    filename: "ueventd.rc",
+    vendor: true,
+}

@@ -1,5 +1,6 @@
 ##! This repository's task catalog. Buildlib owns ordering, exclusive resources and cancellation.
 
+use registry
 use task_runner
 
 let root = process.script_path()?.resolve()?.parent().parent()
@@ -8,8 +9,32 @@ pure tool(name: Str, arguments: List[Str]) -> List[Str] {
   ["sh", "bootstrap/buildlib-tasks", f"tools/{name}.xsh", @arguments]
 }
 
+# The step that builds the kernel of a target, named after the target.
+pure kernel_step(target: registry.Target, board: Str) -> task_runner.Step {
+  task_runner.Step(
+    name: f"kernel-{target.name}",
+    needs: ["images"],
+    resources: ["kernel"],
+    effects: [.Network, .Write, .Delete],
+    action: .Argv(tool("kernel", [f"--board={board}"])),
+  )
+}
+
+pure build_step(target: registry.Target) -> task_runner.Step {
+  let kernel = if target.kernel != null { [f"kernel-{target.name}"] } else { [] }
+  task_runner.Step(
+    name: f"build-{target.name}",
+    needs: ["native-tools", @kernel],
+    resources: ["android-tree"],
+    effects: [.Write],
+    action: .Argv(tool("aosp", ["build", target.name])),
+  )
+}
+
 let catalog = task_runner.Catalog(
   steps: [
+    @[kernel_step(target, target.kernel ?? "") for target in registry.all() if target.kernel != null],
+    @[build_step(target) for target in registry.all()],
     task_runner.Step(
       name: "preflight",
       needs: [],
@@ -46,46 +71,11 @@ let catalog = task_runner.Catalog(
       action: .Argv(tool("native", [])),
     ),
     task_runner.Step(
-      name: "build-virtual-x86_64",
-      needs: ["native-tools"],
-      resources: ["android-tree"],
-      effects: [.Write],
-      action: .Argv(tool("aosp", ["build", "virtual-x86_64"])),
-    ),
-    task_runner.Step(
       name: "boot-virtual-x86_64",
       needs: ["build-virtual-x86_64", "apk-fixture-2"],
       resources: ["emulator"],
       effects: [.Write, .Delete],
       action: .Argv(tool("emulator", [])),
-    ),
-    task_runner.Step(
-      name: "build-virtual-armv7",
-      needs: ["native-tools", "kernel-virtual-armv7"],
-      resources: ["android-tree"],
-      effects: [.Write],
-      action: .Argv(tool("aosp", ["build", "virtual-armv7"])),
-    ),
-    task_runner.Step(
-      name: "kernel-virtual-armv7",
-      needs: ["images"],
-      resources: ["kernel"],
-      effects: [.Network, .Write, .Delete],
-      action: .Argv(tool("kernel", [])),
-    ),
-    task_runner.Step(
-      name: "kernel-jfltespr",
-      needs: ["images"],
-      resources: ["kernel"],
-      effects: [.Network, .Write, .Delete],
-      action: .Argv(tool("kernel", ["--board=jfltespr"])),
-    ),
-    task_runner.Step(
-      name: "build-jfltespr",
-      needs: ["native-tools", "kernel-jfltespr"],
-      resources: ["android-tree"],
-      effects: [.Write],
-      action: .Argv(tool("aosp", ["build", "jfltespr"])),
     ),
     task_runner.Step(
       name: "boot-virtual-armv7",

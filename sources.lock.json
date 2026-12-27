@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "android": {
     "manifest": "https://github.com/GrapheneOS/platform_manifest.git",
     "tag": "2026121600",
@@ -11,11 +11,13 @@
     "build_datetime": "1797379200",
     "clang": "clang-r596125"
   },
-  "kernel": {
-    "version": "7.2.0",
-    "url": "https://github.com/apq8064-mainline/linux",
-    "commit": "3faa6e7228a2cece06236a16a1999141c1df809a",
-    "build_timestamp": "@1797984000"
+  "kernels": {
+    "apq8064": {
+      "version": "7.2.0",
+      "url": "https://github.com/apq8064-mainline/linux",
+      "commit": "3faa6e7228a2cece06236a16a1999141c1df809a",
+      "build_timestamp": "@1797984000"
+    }
   },
   "graalvm": {
     "url": "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz",

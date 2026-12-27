@@ -24,7 +24,7 @@ export type Image = {dockerfile: Str, tag: Str}
 type Images = {builder: Image, vm: Image}
 
 ## The pins in `sources.lock.json`.
-export type Lock = {schema: Int, android: Android, kernel: Kernel, graalvm: Archive, images: Images, donors: Map[Donor]}
+export type Lock = {schema: Int, android: Android, kernels: Map[Kernel], graalvm: Archive, images: Images, donors: Map[Donor]}
 
 ## The repository checkout that holds the running script, which sits directly under `tools/`.
 export proc repository() [fs, process, error] -> Result[Path, Error] {
@@ -58,22 +58,26 @@ export proc checked_out(url: Str, commit: Str, dest: Path) [fs, process, error] 
   run mv $partial $dest
 }
 
+## Download URL as DEST, and remove it and fail when its SHA-256 is another. Does nothing when DEST holds the locked file already.
+export proc downloaded(url: Str, sha256: Str, dest: Path) [fs, process, error] -> Result[Unit, Error] {
+  dest.parent().mkdir()
+  if ! dest.exists() {
+    let download = fp"{dest}.download"
+    run curl --fail --location --proto =https --output $download $url
+    run mv $download $dest
+  }
+
+  let digest = hash.sha256(dest)?.hex()
+  return when digest == sha256
+  dest.remove()
+  fail f"{url} has SHA-256 {digest}, not the locked one"
+}
+
 ## Download the archive at URL, check its SHA-256, and unpack it without its top directory as DEST. Does nothing when DEST exists.
 export proc unpacked(url: Str, sha256: Str, dest: Path) [fs, process, error] -> Result[Unit, Error] {
   return when dest.exists()
-  dest.parent().mkdir()
   let archive = fp"{dest}.archive"
-  if ! archive.exists() {
-    let download = fp"{dest}.download"
-    run curl --fail --location --proto =https --output $download $url
-    run mv $download $archive
-  }
-
-  let digest = hash.sha256(archive)?.hex()
-  guard digest == sha256 else {
-    archive.remove()
-    fail f"{url} has SHA-256 {digest}, not the locked one"
-  }
+  downloaded(url, sha256, archive)?
   let partial = fp"{dest}.partial"
   run rm -rf -- $partial
   partial.mkdir()

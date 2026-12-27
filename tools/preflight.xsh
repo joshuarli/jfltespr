@@ -46,7 +46,7 @@ checks += [
 let failed = [check.name for check in checks if ! check.ok]
 let receipt = {
   android: {tag: lock.android.tag, commit: lock.android.commit},
-  kernel: lock.kernel.version,
+  kernels: [f"{name} {kernel.version}" for {key: name, value: kernel} in lock.kernels],
   cpus: cpu.count(),
   budgeted: host.admits(),
   checks: checks,

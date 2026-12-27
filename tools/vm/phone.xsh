@@ -1,4 +1,4 @@
-##! The ARMv7 virtual phone under QEMU emulation, started from `/run/image` inside the VM image.
+##! An Arm virtual phone under QEMU emulation, started from `/run/image` inside the VM image.
 
 use android
 
@@ -6,8 +6,18 @@ const consoles = 20
 ## QEMU's monitor. Pipes keep it out of the guest's reach, which a network port would not be. They are in the phone's own directory, because all containers share `/tmp`.
 export const monitor = p"/run/monitor"
 
-## The guest's memory in MiB, its vCPUs, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
-export type Phone = {memory: Int, cores: Int, device: android.Device, seconds: Int}
+## ARCH is the processor, `arm` or `arm64`. The rest are the guest's memory in MiB, its vCPUs, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
+export type Phone = {arch: Str, memory: Int, cores: Int, device: android.Device, seconds: Int}
+
+## The QEMU program for ARCH.
+export pure program(arch: Str) -> Str {
+  if arch == "arm64" { "qemu-system-aarch64" } else { "qemu-system-arm" }
+}
+
+## The processor QEMU emulates for ARCH. The 64-bit one is the smaller core of whyred's SDM636.
+export pure processor(arch: Str) -> Str {
+  if arch == "arm64" { "cortex-a53" } else { "cortex-a15" }
+}
 
 # Android's services open Cuttlefish's serial ports by number: 0 is the kernel's, 1 a shell, 2 the log. The rest lead nowhere.
 pure console(place: Path, number: Int, boot: Int) -> List[Str] {
@@ -21,15 +31,15 @@ pure console(place: Path, number: Int, boot: Int) -> List[Str] {
 
 ## Start the phone with the QEMU arguments EXTRA. Its logs carry the number BOOT.
 export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error] -> Result[ProcessHandle, Error] {
-  let {memory, cores, device} = phone
+  let {arch, memory, cores, device} = phone
   let place = device.place
-  let qemu = process.which("qemu-system-arm")?
+  let qemu = process.which(program(arch))?
   run rm -f fp"{monitor}.in" fp"{monitor}.out"
   run mkfifo fp"{monitor}.in" fp"{monitor}.out"
   var ports: List[Str] = []
   for number in range(0, consoles) { ports += console(place, number, boot) }
   let arguments = [
-    "qemu-system-arm",
+    program(arch),
     "-run-with",
     "exit-with-parent=on",
     "-machine",
@@ -37,7 +47,7 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
     "-accel",
     "tcg,thread=multi,tb-size=1024",
     "-cpu",
-    "cortex-a15",
+    processor(arch),
     "-smp",
     f"{cores}",
     "-m",

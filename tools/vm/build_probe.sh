@@ -1,15 +1,21 @@
 #!/bin/sh
-# Builds the static ARMv7 PID 1 probe and packs it as an initramfs. Usage: build_probe.sh SOURCE.c OUT.cpio.gz
+# Builds a static PID 1 for the processor ARCH and packs it as an initramfs. Usage: build_probe.sh arm|arm64 SOURCE.c OUT.cpio.gz
 set -eu
-source=$1
-out=$2
+arch=$1
+source=$2
+out=$3
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir -p "$work/root/dev" "$work/root/proc" "$work/root/sys"
-arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=neon -O2 -Wall -Wextra -Werror -static -o "$work/root/init" "$source"
+case $arch in
+    arm) set -- arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=neon ;;
+    arm64) set -- aarch64-linux-gnu-gcc ;;
+    *) echo "unknown processor $arch" >&2; exit 2 ;;
+esac
+"$@" -D_GNU_SOURCE -O2 -Wall -Wextra -Werror -static -o "$work/root/init" "$source"
 cd "$work/root"
 printf '%s\n' . ./dev ./init ./proc ./sys | cpio -o -H newc --quiet --reproducible > "$work/cpio"
 gzip -n < "$work/cpio" > "$out"

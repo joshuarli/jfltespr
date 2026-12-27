@@ -17,10 +17,3 @@ prebuilt_etc {
     sub_dir: "init",
     vendor: true,
 }
-
-prebuilt_etc {
-    name: "ueventd.jfltespr.rc",
-    src: "ueventd.jfltespr.rc",
-    filename: "ueventd.rc",
-    vendor: true,
-}

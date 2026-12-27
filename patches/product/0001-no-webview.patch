@@ -1,7 +1,8 @@
-Leave WebView and the browser out of the ARMv7 product
+Leave WebView and the browser out of the minimal product
 
-GrapheneOS prebuilds Vanadium for 64-bit processors only, so the 32-bit system
-image depends on a disabled module. The phone's product excludes both anyway.
+The product excludes both on every processor. GrapheneOS prebuilds Vanadium for
+64-bit ones only, so without this the 32-bit system image also depends on a
+disabled module.
 
 diff --git a/build/make/target/product/generic/Android.bp b/build/make/target/product/generic/Android.bp
 index 3b5af8d..e0e8e64 100644

@@ -1,0 +1,50 @@
+##! What the bootloader and the partition table of each phone accept, from its donors' board files. The build enforces some of it as well, but only checks of the finished images prove it.
+
+## HEADER are lines that `unpack_bootimg` prints for a boot image the bootloader accepts. BOOT and PARTITIONS are sizes in bytes; when SHARED is set, all other images share one partition of that size.
+## COMPATIBLE is the device tree's name, with PANEL standing for the display panel where PANELS lists some. HARDWARE is what `androidboot.hardware` says.
+export type Layout = {
+  header: List[Str],
+  boot: Int,
+  partitions: Map[Int],
+  shared: Int?,
+  compatible: Str,
+  panels: List[Str],
+  hardware: Str,
+}
+
+# A file that may be put in the images, with where it came from.
+type Packaged = {path: Str, use: Str, license: Str, url: Str, sha256: Str}
+
+# A file that only the phone has, on its PARTITION where that is known.
+type OnPhone = {path: Str, partition: Str?, use: Str}
+
+## All firmware one board uses.
+export type Firmware = {packaged: List[Packaged], on_the_phone: List[OnPhone]}
+
+## The firmware of the board DEVICE, from its `firmware.json` below the repository ROOT. A board without that file uses none.
+export proc firmware(root: Path, device: Str) [fs, error] -> Result[Firmware, Error] {
+  let manifest = fp"{root}/device/{device}/firmware.json"
+  if manifest.exists()? { json.read(manifest)?.require()? } else { Firmware(packaged: [], on_the_phone: []) }
+}
+
+## The layout of the phone TARGET, or nothing when it is not a phone.
+export pure layout(target: Str) -> Layout? {
+  match target {
+    "jfltespr" => Layout(
+      header: [
+        "boot image header version: 0",
+        "page size: 2048",
+        "kernel load address: 0x80208000",
+        "ramdisk load address: 0x82200000",
+        "kernel tags load address: 0x80200100",
+      ],
+      boot: 10485760,
+      partitions: {},
+      shared: 2889875456,
+      compatible: "samsung,jfltespr",
+      panels: [],
+      hardware: "jfltespr",
+    )
+    else => null
+  }
+}

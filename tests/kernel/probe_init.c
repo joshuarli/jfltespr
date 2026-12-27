@@ -72,8 +72,13 @@ int main(void) {
     uname(&uts);
     printf("probe-info release=%s machine=%s pointer_bits=%zu long_bits=%zu time_bits=%zu\n", uts.release,
            uts.machine, sizeof(void *) * 8, sizeof(long) * 8, sizeof(time_t) * 8);
+#ifdef __aarch64__
+    check("kernel-arm64", strcmp(uts.machine, "aarch64") == 0);
+    check("user-lp64", sizeof(void *) == 8 && sizeof(long) == 8);
+#else
     check("kernel-armv7", strncmp(uts.machine, "armv7", 5) == 0);
     check("user-ilp32", sizeof(void *) == 4 && sizeof(long) == 4);
+#endif
     check("proc", mounted("proc", "/proc", PROC_SUPER_MAGIC));
     check("sysfs", mounted("sysfs", "/sys", SYSFS_MAGIC));
     check("selinuxfs", mounted("selinuxfs", "/sys/fs/selinux", SELINUX_MAGIC));

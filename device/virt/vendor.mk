@@ -28,10 +28,14 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += \
     cuttlefish_phone_overlay_frameworks_base_core \
-    fstab.virt_arm \
-    fstab.virt_arm.vendor_ramdisk
+    fstab.virt \
+    fstab.virt.vendor_ramdisk
 
 # The only network interface is wired; Cuttlefish would rename it for its simulated modem.
 PRODUCT_VENDOR_PROPERTIES += ro.vendor.disable_rename_eth0=true
+
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.soc.manufacturer=$(PRODUCT_MANUFACTURER) \
+    ro.soc.model=$(PRODUCT_DEVICE)
 
 TARGET_BOARD_INFO_FILE := device/google/cuttlefish/shared/slim/android-info.txt

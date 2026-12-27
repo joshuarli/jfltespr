@@ -1,23 +1,27 @@
 ##! Runs inside the VM image: boots one guest and reports its `probe` lines, failing unless the probe passed and the guest powered off.
 
+use phone
 use vm
 
-let kernel = fp"{args[0]}"
-let initrd = fp"{args[1]}"
-let memory = args[2] as Int
-let limit = args[3] as Int
+let arch = args[0]
+let kernel = fp"{args[1]}"
+let initrd = fp"{args[2]}"
+let memory = args[3] as Int
+let limit = args[4] as Int
+## The console line that means success.
+let wanted = args[5]
 const console = p"/run/console.log"
-let qemu = process.which("qemu-system-arm")?
+let qemu = process.which(phone.program(arch))?
 let begun = time.monotonic()?
 let deadline = begun + limit * 1000000000
 let guest = vm.start(
   qemu,
   [
-    "qemu-system-arm",
+    phone.program(arch),
     "-machine",
     "virt-11.1,highmem=on",
     "-cpu",
-    "cortex-a15",
+    phone.processor(arch),
     "-smp",
     "4",
     "-m",
@@ -33,14 +37,14 @@ let guest = vm.start(
     "-initrd",
     initrd.display(),
     "-append",
-    "console=ttyAMA0 rdinit=/init panic=-1",
+    "console=ttyAMA0 rdinit=/init panic=-1 report.once",
   ],
   console,
   p"/run/qemu.log",
 )?
 defer vm.stop(guest)
-let ready = vm.watch(guest, "probe-result PASS", ["probe-result FAIL", "Kernel panic"], begun, deadline)
-let lines = console.read_lines()? |> where .starts_with("probe")
+let ready = vm.watch(guest, wanted, ["probe-result FAIL", "Kernel panic"], begun, deadline)
+let lines = [line for line in console.read_lines()? if line.starts_with("probe") or line.starts_with("report")]
 
 for line in lines { print line.trim() }
 

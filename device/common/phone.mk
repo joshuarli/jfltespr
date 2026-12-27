@@ -1,5 +1,6 @@
+# The vendor side of a real phone on a mainline kernel: only services that use standard kernel interfaces.
+# A product adds its kernel image, its fstab and what its board alone needs.
 PRODUCT_SHIPPING_API_LEVEL := 37
-PRODUCT_USE_DYNAMIC_PARTITIONS := true
 PRODUCT_CHARACTERISTICS := nosdcard
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_vendor.mk)
@@ -14,17 +15,14 @@ $(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
 PRODUCT_SOONG_NAMESPACES += device/generic/goldfish
 
 PRODUCT_COPY_FILES += \
-    device/jfltespr/kernel/zImage-dtb:kernel \
     frameworks/native/data/etc/aosp_excluded_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/aosp_excluded_hardware.xml \
     frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml \
     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml
 
 PRODUCT_PACKAGES += \
     e2fsck \
-    fstab.jfltespr \
-    fstab.jfltespr.ramdisk \
-    init.jfltespr.rc \
-    ueventd.jfltespr.rc
+    init.phone.rc \
+    ueventd.phone.rc
 
 # Display: the kernel's modesetting driver, with everything drawn by the CPU.
 PRODUCT_REQUIRES_INSECURE_EXECMEM_FOR_SWIFTSHADER := true
@@ -40,7 +38,6 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.hardware.gralloc=minigbm \
     ro.hardware.vulkan=pastel \
     ro.opengles.version=196609 \
-    ro.sf.lcd_density=480 \
     vendor.hwc.drm.device=/dev/dri/card0 \
     vendor.minigbm.debug=nocompression
 
@@ -68,7 +65,7 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.surface_flinger.running_without_sync_framework=true \
     wifi.interface=wlan0
 
-DEVICE_MANIFEST_FILE := device/jfltespr/jfltespr/manifest.xml
+DEVICE_MANIFEST_FILE := device/jfltespr/common/manifest.xml
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 PRODUCT_COMPRESSED_APEX := false
 PRODUCT_SET_DEBUGFS_RESTRICTIONS := true

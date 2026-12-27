@@ -1,9 +1,8 @@
-Check a 32-bit device's services without its kernel version
+Check a mainline phone's services without its kernel version
 
-Android's compatibility matrix lists the releases of its own kernels, which
-are 64-bit only. A mainline release that is not among them fails the check
-for the whole device. The kernel build and the ARMv7 probes check the
-options Android needs instead.
+Android's compatibility matrix lists the releases of its own kernels. A
+mainline release that is not among them fails the check for the whole device.
+The kernel build and the kernel probes check the options Android needs instead.
 
 diff --git a/build/soong/filesystem/android_device.go b/build/soong/filesystem/android_device.go
 index 64b1252..f2ea562 100644
@@ -14,8 +13,8 @@ index 64b1252..f2ea562 100644
  	// Track optional kernel files to mount them inside the sandbox if the --kernel flag is used.
  	var kernelPaths android.Paths
 -	if a.kernelVersion != nil && a.kernelConfig != nil {
-+	// Android lists no kernel for 32-bit devices, so there is no entry to compare theirs with.
-+	checkKernel := a.kernelVersion != nil && a.kernelConfig != nil && ctx.Config().Android64()
++	// Android lists only its own kernel releases, so there is no entry to compare a mainline one with.
++	checkKernel := false
 +	if checkKernel {
  		additionalArgs += fmt.Sprintf(
  			" --kernel %s:%s ",

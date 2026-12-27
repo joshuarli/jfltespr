@@ -1,19 +1,21 @@
 #!/bin/sh
-# Usage: assemble_virt_arm.sh TREE OUT KERNEL_OUT DEST
-# Packs a build of the ARMv7 virtual phone into two GPT disks and an initramfs that QEMU boots without a bootloader,
+# Usage: assemble_virt_arm.sh TREE OUT DEVICE KERNEL_OUT KERNEL DEST
+# Packs a build of the virtual phone DEVICE into two GPT disks and an initramfs that QEMU boots without a bootloader,
 # so the values a bootloader would pass to Android are computed here.
 set -eu
 tree=$1
 out=$2
-kernel=$3
-dest=$4
-product=$out/target/product/virt_arm
+device=$3
+kernel=$4
+image=$5
+dest=$6
+product=$out/target/product/$device
 tools=$out/host/linux-x86/bin
 export SGDISK="$tools/sgdisk" SIMG2IMG="$tools/simg2img"
 
 rm -rf "$dest"
 mkdir -p "$dest"
-cp "$kernel/arch/arm/boot/zImage" "$dest/kernel"
+cp "$image" "$dest/kernel"
 
 number=0
 for image in vbmeta vbmeta_system vbmeta_system_dlkm vbmeta_vendor_dlkm boot init_boot vendor_boot super; do
@@ -39,10 +41,10 @@ done
 cat > "$dest/bootconfig" << EOF
 androidboot.boot_devices = "4010000000.pcie"
 androidboot.hardware = "cutf_cvm"
-androidboot.fstab_suffix = "virt_arm"
+androidboot.fstab_suffix = "virt"
 androidboot.slot_suffix = "_a"
 androidboot.force_normal_boot = "1"
-androidboot.serialno = "VIRTARM0"
+androidboot.serialno = "$(printf %s "$device" | tr -d _ | tr '[:lower:]' '[:upper:]')0"
 androidboot.serialconsole = "1"
 androidboot.console = "hvc1"
 androidboot.verifiedbootstate = "orange"

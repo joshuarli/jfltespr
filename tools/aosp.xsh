@@ -1,8 +1,8 @@
 ##! The locked Android tree: signature-checked sync, and builds in a budgeted, network-less container.
 
 use host
-
-enum Target: Str { VirtualX86 = "virtual-x86_64", VirtualArm = "virtual-armv7", Phone = "jfltespr" }
+use layout
+use registry
 
 ## The heap limit keeps Go tools from growing past the leaf, which would kill everything in it. Soong writes it into the analysis command, so a run with another limit analyzes again.
 const GO_LIMIT = "9500MiB"
@@ -19,22 +19,9 @@ let lock = host.lock(root)?
 let cache = host.cache()?
 let tree = fp"{cache}/grapheneos"
 
-pure product(target: Target) -> Str {
-  match target {
-    VirtualX86 => "sdk_phone64_x86_64"
-    VirtualArm => "jfltespr_virt_arm"
-    Phone => "jfltespr_phone"
-  }
-}
-
-## The whole device, and for the emulator product the host tools that pack and drive its images.
-pure defaults(target: Target) -> List[Str] {
-  let device = f"{product(target)}_generated_device"
-  match target {
-    VirtualX86 => [device, "adb", "sgdisk"]
-    VirtualArm => [device, "sgdisk"]
-    Phone => [device]
-  }
+## The whole device, with the host tools that pack and drive its images.
+pure defaults(target: registry.Target) -> List[Str] {
+  [f"{target.product}_generated_device", @target.modules]
 }
 
 proc container(network: Bool, environment: Map[Str], extra: List[host.Bind]) -> Result[host.Container, Error] {
@@ -109,21 +96,13 @@ proc sync() {
   print f"synced {tag}"
 }
 
-## Every build carries `patches/build`, which changes only build tools; the ARMv7 ones also carry `patches/framework`, so the emulator product stays unmodified GrapheneOS.
-pure patch_sets(target: Target) -> List[Str] {
-  match target {
-    VirtualX86 => ["build"]
-    VirtualArm | Phone => ["build", "framework"]
-  }
-}
-
 ## Leave exactly TARGET's patches applied. `applied-patches.json` holds the text of what is applied, so an edited patch can still be reversed.
-proc apply_patches(target: Target) {
+proc apply_patches(target: registry.Target) {
   let record = fp"{cache}/applied-patches.json"
   var applied: List[Str] = if record.exists() { json.read(record)?.require()? } else { [] }
   let wanted = [
     entry.path.read_text()?
-    for directory in patch_sets(target)
+    for directory in target.patches
     for entry in fs.children(fp"{root}/patches/{directory}")? |> sort-by .name
   ]
   return when applied == wanted
@@ -143,27 +122,29 @@ proc apply_patches(target: Target) {
   }
 }
 
-## The directories that make up the product in DEVICE, with the kernel built for BOARD.
-pure product_binds(device: Str, board: Str) -> List[host.Bind] {
+## The directories that make up TARGET's product, with its kernel. The emulator product is in the tree already.
+proc product_binds(target: registry.Target) -> Result[List[host.Bind], Error] {
+  guard let board = target.kernel else { return Ok([]) }
+  guard let kernel = registry.kernel(board) else { fail f"{target.name} names the unknown kernel {board}" }
   let inside = "/work/grapheneos/device/jfltespr"
-  [
-    host.Bind(source: fp"{root}/device/common", path: f"{inside}/common", writable: false),
-    host.Bind(source: fp"{root}/device/{device}", path: f"{inside}/{device}", writable: false),
-    host.Bind(source: fp"{cache}/kernel/out-{board}/arch/arm/boot", path: f"{inside}/kernel", writable: false),
+  let sources = [
+    host.Bind(source: entry.path, path: f"{inside}/{entry.name}", writable: false)
+    for entry in fs.children(fp"{root}/device")?
   ]
+  let boot = registry.boot_directory(kernel, fp"{cache}/kernel/out-{board}")
+  let firmware = if ! layout.firmware(root, target.device)?.packaged.is_empty() {
+    [host.Bind(source: fp"{cache}/firmware/{target.device}", path: f"{inside}/firmware", writable: false)]
+  } else { [] }
+  Ok([@sources, host.Bind(source: boot, path: f"{inside}/kernel", writable: false), @firmware])
 }
 
 ## Build MODULES. Soong analyzes the product's packages, MODULES and what those need.
 ## `droid` stands for the product's packages. Without it Soong leaves every package that nothing else names out of the images, and reports no error.
-proc soong(target: Target, modules: List[Str]) {
-  let out = fp"{cache}/out/{target}"
+proc soong(target: registry.Target, modules: List[Str]) {
+  let out = fp"{cache}/out/{target.name}"
   out.mkdir()
   fp"{tree}/out".mkdir()
-  let devices = match target {
-    VirtualX86 => []
-    VirtualArm => product_binds("virt_arm", "virt")
-    Phone => product_binds("jfltespr", "jfltespr")
-  }
+  let devices = product_binds(target)?
   let environment: Map[Str] = {
     BUILD_DATETIME: lock.android.build_datetime,
     BUILD_NUMBER: lock.android.build_number,
@@ -180,35 +161,61 @@ proc soong(target: Target, modules: List[Str]) {
     "build/soong/soong_ui.bash",
     "--make-mode",
     "--soong-only",
-    f"TARGET_PRODUCT={product(target)}",
+    f"TARGET_PRODUCT={target.product}",
     f"TARGET_RELEASE={lock.android.release_config}",
     "TARGET_BUILD_VARIANT=userdebug",
     f"-j{JOBS}",
     @modules,
   ]
   let argv = host.budgeted(host.admits(), "jf-aosp", MEMORY, "90m", host.container_argv(box, command))
-  host.logged(argv, fp"{cache}/logs/{target}.log")
+  host.logged(argv, fp"{cache}/logs/{target.name}.log")
 }
 
-## Fails unless the phone's boot image has a ramdisk and the addresses its bootloader needs. Soong builds an image without them and reports success.
-proc check_boot_image() {
-  let out = host.Bind(source: fp"{cache}/out/jfltespr", path: "/work/grapheneos/out", writable: false)
+## Fails unless the phone's boot image has a ramdisk and the header its bootloader needs. Soong builds an image without them and reports success.
+proc check_boot_image(target: registry.Target, rules: layout.Layout) {
+  let out = host.Bind(source: fp"{cache}/out/{target.name}", path: "/work/grapheneos/out", writable: false)
   let argv = host.container_argv(
     container(false, {}, [out])?,
-    ["python3", "system/tools/mkbootimg/unpack_bootimg.py", "--boot_img", "out/target/product/jfltespr/boot.img", "--out", "/tmp/boot"],
+    [
+      "python3",
+      "system/tools/mkbootimg/unpack_bootimg.py",
+      "--boot_img",
+      f"out/target/product/{target.device}/boot.img",
+      "--out",
+      "/tmp/boot",
+    ],
   )
   let header = run.text @argv
-  for expected in ["kernel load address: 0x80208000", "ramdisk load address: 0x82200000", "kernel tags load address: 0x80200100", "page size: 2048"] {
+  for expected in rules.header {
     guard expected in header else { fail f"boot.img lacks '{expected}':\n{header}" }
   }
   guard "ramdisk size: 0\n" not in header else { fail "boot.img has no ramdisk" }
 }
 
-proc build(target: Target, modules: List[Str]) {
+## One boot image for each display panel, in `phone/TARGET` in the cache.
+proc pack_panels(target: registry.Target, panels: List[Str]) {
+  guard let kernel = registry.kernel(target.kernel ?? "") else { fail f"{target.name} has no kernel" }
+  let repository = host.Bind(source: root, path: "/repo", writable: false)
+  let command = [
+    "/bin/sh",
+    "/repo/tools/phone/panels.sh",
+    f"/work/out/{target.name}/target/product/{target.device}/boot.img",
+    f"/work/out/{target.name}/host/linux-x86/bin",
+    f"{registry.boot_directory(kernel, fp"/work/kernel/out-{kernel.board}")}",
+    f"/work/phone/{target.name}",
+    @panels,
+  ]
+  host.logged(host.container_argv(container(false, {}, [repository])?, command), fp"{cache}/logs/{target.name}-panels.log")
+}
+
+proc build(target: registry.Target, modules: List[Str]) {
   apply_patches(target)
   soong(target, modules)
-  if target == .Phone { check_boot_image() }
-  print f"built {modules.join(" ")} for {target}"
+  if let rules = layout.layout(target.name) {
+    check_boot_image(target, rules)
+    if ! rules.panels.is_empty() { pack_panels(target, rules.panels) }
+  }
+  print f"built {modules.join(" ")} for {target.name}"
 }
 
 if args.is_empty() {
@@ -222,8 +229,8 @@ if args[0] == "sync" and args.len() == 1 {
 }
 
 if args[0] == "build" and args.len() > 1 {
-  guard let target = args[1].require(Target) else {
-    eprint f"unknown target {args[1]}; one of virtual-x86_64, virtual-armv7, jfltespr"
+  guard let target = registry.find(args[1]) else {
+    eprint f"unknown target {args[1]}; one of {registry.names()}"
     exit 2
   }
 

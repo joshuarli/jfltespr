@@ -1,16 +1,17 @@
-##! Runs inside the VM image, which has no network: boots the packed ARMv7 phone under QEMU emulation, runs the checks over adb, and repeats cold boots. Fails when any check failed.
+##! Runs inside the VM image, which has no network: boots the packed Arm phone under QEMU emulation, runs the checks over adb, and repeats cold boots. Fails when any check failed.
 
 use android
 use phone
 
-let memory = args[0] as Int
-let cores = args[1] as Int
-let boots = args[2] as Int
-let seconds = args[3] as Int
+let arch = args[0]
+let memory = args[1] as Int
+let cores = args[2] as Int
+let boots = args[3] as Int
+let seconds = args[4] as Int
 const place = p"/run/results"
 let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10)
-let guest = phone.Phone(memory:, cores:, device:, seconds:)
-let machine = f"{memory} MiB, {cores} vCPU, emulated Cortex-A15"
+let guest = phone.Phone(arch:, memory:, cores:, device:, seconds:)
+let machine = f"{memory} MiB, {cores} vCPU, emulated {phone.processor(arch)}"
 
 ## The virtual display's picture, saved as NAME, and its number of colors. A blank display has one or two, and text has many.
 proc picture(name: Str) -> Result[Int, Error] {
@@ -34,7 +35,7 @@ proc check_display() {
 proc check_exclusions() {
   let packages = android.shell(device, "pm list packages | sort")
   fp"{place}/packages-found.txt".write(f"{packages}\n")
-  let difference = run.capture --text diff /srv/device/virt_arm/packages.txt fp"{place}/packages-found.txt"
+  let difference = run.capture --text diff /srv/device/virt/packages.txt fp"{place}/packages-found.txt"
   android.report(device, "packages", difference.status.ok, if difference.status.ok { f"{packages.lines().len()} as listed" } else { difference.stdout })
   let features = android.shell(device, "pm list features").lines()
   let excluded = [line.split("\"")[1] for line in p"/srv/device/common/exclusions.xml".read_lines()? if "<unavailable-feature" in line]
