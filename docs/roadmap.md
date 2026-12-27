@@ -15,14 +15,14 @@ Add an ARM64 phone to the project without giving up the first one, and prove eve
 - Proprietary firmware, Google's packages, credentials and personal data stay out of the repository.
 - Missing hardware is never a passed test. Results say whether something was built, checked offline, run in an emulator, reported by a donor project, or not verified.
 
-**Status:** everything that needs no phone is done. Bring-up waits for one.
+**Status:** the work on `whyred` and the ARM64 virtual phone that needs no phone is done. The older targets are being rebuilt to show that they still work. Bring-up waits for a phone.
 
 | | `whyred` | `virtual-arm64` | `virtual-arm64-webview` | `jfltespr` | `virtual-armv7` | `virtual-x86_64` |
 | --- | --- | --- | --- | --- | --- | --- |
-| Kernel | Built | Emulator-executed | Emulator-executed | Built | Emulator-executed | Google's prebuilt |
-| Android images | Built | Built | Built | Built | Built | Built |
-| Images taken apart | Statically validated | – | – | JF_CHECK | – | – |
-| Android boots, with the checks | Emulator-executed on the virtual kernel | Emulator-executed | Emulator-executed | JF_REHEARSE | V7_BOOT | X86_BOOT |
+| Kernel | Built | Emulator-executed | Emulator-executed | Built | Emulator-executed | Android's prebuilt |
+| Android images | Built | Built | Built | Not rebuilt yet | Not rebuilt yet | Not rebuilt yet |
+| Images taken apart | Statically validated | – | – | Not run yet | – | – |
+| Android boots, with the checks | Emulator-executed on the virtual kernel | Emulator-executed | Emulator-executed | Not run yet | Not rerun yet | Not rerun yet |
 | Google Play | Not tried | Emulator-executed up to the store's sign-in button; Blocked there without a WebView | Emulator-executed up to Google's sign-in page | Not tried | Blocked: no current Play services package | Not tried |
 | Bootloader, display, touch, Wi-Fi, charging | Hardware-unverified. Donor-reported for the same kernel source | – | – | Hardware-unverified. Donor-reported on the GT-I9505 | – | – |
 | Sleep | Hardware-unverified. Donors report it broken | – | – | Hardware-unverified | – | – |
@@ -36,7 +36,7 @@ Add an ARM64 phone to the project without giving up the first one, and prove eve
 3. **Board.** Built. Kernel with both display panels' device trees, software-drawn graphics, Wi-Fi with the firmware that is on the phone, power, storage and USB.
 4. **Offline proof.** Done. `make check-whyred` takes the finished images apart, and `make rehearse-whyred` boots their Android on the virtual phone.
 5. **Graphics.** Mesa's driver for the Adreno 512 builds separately with `make mesa-whyred`. It replaces software drawing only after it has run on a phone.
-6. **Regression.** REGRESSION
+6. **Regression.** Open. The 32-bit images are being rebuilt from this tree. Still to do: the image checks and rehearsal of `jfltespr`, and the boots of `virtual-armv7` and `virtual-x86_64`. Until they pass, nothing here shows that the shared changes left those targets working.
 7. **Bring-up.** Open. With a phone and the owner's approval, follow the [bring-up procedure](compatibility/whyred.md), which starts with steps that write nothing to the phone. It also lists the questions only the phone can answer.
 
 **Needs environment**
