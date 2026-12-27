@@ -23,5 +23,5 @@ install_symlink {
     name: "wlanmdsp.mbn.whyred",
     vendor: true,
     installed_location: "firmware/wlanmdsp.mbn",
-    symlink_target: "/vendor/firmware_mnt/image/wlanmdsp.mbn",
+    symlink_target: "/vendor/firmware/modem/image/wlanmdsp.mbn",
 }

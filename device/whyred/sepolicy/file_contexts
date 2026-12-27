@@ -23,7 +23,7 @@
 
 /dev/qcom_rmtfs_mem1  u:object_r:rmtfs_device:s0
 
-/vendor/firmware_mnt(/.*)?  u:object_r:modem_firmware_file:s0
+/vendor/firmware/modem(/.*)?  u:object_r:modem_firmware_file:s0
 /vendor/bin/rmtfs      u:object_r:rmtfs_exec:s0
 /vendor/bin/tqftpserv  u:object_r:tqftpserv_exec:s0
 

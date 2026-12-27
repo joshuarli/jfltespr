@@ -80,6 +80,15 @@ runtime_resource_overlay {
 }
 
 prebuilt_etc {
+    name: "jfltespr_audio_policy",
+    srcs: [
+        "audio/audio_policy_configuration.xml",
+        "audio/primary_audio_policy_configuration.xml",
+    ],
+    vendor: true,
+}
+
+prebuilt_etc {
     name: "init.phone.rc",
     src: "init.phone.rc",
     sub_dir: "init",

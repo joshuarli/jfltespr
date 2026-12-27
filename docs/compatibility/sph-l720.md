@@ -20,18 +20,18 @@ GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-b
 | Problem | Fix |
 | --- | --- |
 | The network BPF loader refuses 32-bit kernels | `patches/armv7/0001`, explained below |
-| The product includes Vanadium, which is prebuilt for 64-bit only | `0002` leaves WebView and the browser out |
-| system_server raises its open-file limit above what a 32-bit zygote may have | `0003` keeps the 32-bit limit |
-| Secure app spawning recognizes only a 64-bit primary zygote, so no app starts | `0004` enables it for a 32-bit one, and stops sending apps to a compat zygote that exists only on 64-bit |
+| The product includes Vanadium, which is prebuilt for 64-bit only | `patches/product/0001` leaves WebView and the browser out |
+| system_server raises its open-file limit above what a 32-bit zygote may have | `patches/armv7/0002` keeps the 32-bit limit |
+| Secure app spawning recognizes only a 64-bit primary zygote, so no app starts | `patches/armv7/0003` enables it for a 32-bit one, and stops sending apps to a compat zygote that exists only on 64-bit |
 | Shared memory uses the ashmem driver, which mainline Linux lacks | The product sets `sys.use_memfd` |
 | Apps cannot allocate display buffers | `patches/kernel/common/0001`, which Android's own kernels carry too |
 | The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/common/0002`, which Android's own kernels carry too |
 | `netd` aborts because BPF programs cannot store per-socket data: in Linux 7.2, unlike 6.18, that storage uses an allocator that refuses processors without a double-width compare-and-swap | `patches/kernel/apq8064/0001` lets it refuse only inside non-maskable interrupts, the one case it guards against |
 | Android cannot put apps in its foreground and background processor groups, so all compete equally | `patches/kernel/common/0003`, which Android's own kernels carry too |
 | The kernel panics after about half an hour, when an app asks for the state of a display fence that is just being signalled | `patches/kernel/common/0004` lets the assertion there accept a finished fence |
-| The image check knows no kernel newer than 6.18 | `0007` skips the kernel part of that check on 32-bit products |
+| The image check knows no kernel newer than 6.18 | `patches/mainline/0001` skips the kernel part of that check |
 
-Three more patches come from the minimal product, not from the processor. GrapheneOS's setup wizard assumes a backup app (`0006`) and a fingerprint or face sensor (`0008`), and it treats skipping the screen lock as going back (`0009`). `0005` hides the wallpaper entry when no picker is installed.
+The other patches in `patches/product` come from the minimal product, not from the processor. GrapheneOS's setup wizard assumes a backup app (`0003`) and a fingerprint or face sensor (`0004`), and it treats skipping the screen lock as going back (`0005`). `0002` hides the wallpaper entry when no picker is installed.
 
 The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The BPF storage patch is needed on every 32-bit ARM phone. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, so pictures taken from QEMU have wrong colors and Android's own screenshots do not.
 
@@ -78,7 +78,7 @@ Compared with the 260 entries of the newest populated base fragment, `kernel/con
 - **`lineageos_jf_defconfig`, Linux 3.4.113:** 150 match. The gaps that no configuration can close include `BPF_SYSCALL`, `CGROUP_BPF`, `NET_CLS_BPF`, `ANDROID_BINDERFS`, `PSI`, `FS_VERITY`, `SYNC_FILE`, `XFRM_INTERFACE` and `USB_CONFIGFS`.
 - **`kernel/android.config` and `kernel/android-arm.config`, Linux 7.2:** carry every entry that applies to an ARMv7 machine; the board files add drivers. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
 
-The virtual kernel boots under QEMU as `armv7l` with 32-bit userspace. The probe in `tests/armv7/probe_init.c` passes for binder protocol 8, hwbinder, binderfs, SELinux, bpffs, BPF maps, cgroup v2, seccomp filters, PSI, memfd sealing, userfaultfd and pidfd.
+The virtual kernel boots under QEMU as `armv7l` with 32-bit userspace. The probe in `tests/kernel/probe_init.c` passes for binder protocol 8, hwbinder, binderfs, SELinux, bpffs, BPF maps, cgroup v2, seccomp filters, PSI, memfd sealing, userfaultfd and pidfd.
 
 ## Mainline support for the phone
 
@@ -140,6 +140,7 @@ There is no `vbmeta` partition or verified-boot support in the donor layout.
 - With a network, on Linux 7.2: check-in returned 647 settings from Google, and the store showed its sign-in page. Tapping "Sign in" shows "Checking info", and after a few minutes "There was a problem communicating with Google servers".
 - The most likely cause is the package, not the network. Since Android 15, Play services itself must provide the phone's Android ID to other apps (`GservicesProvider`, authority `com.google.android.gsf.gservices`). The 040300 variant leaves that to the old Services Framework package, whose provider GrapheneOS ignores on purpose. The store then logs Android ID 0, and Play services reports check-in as failed just before the error. Google's servers also answered one of its key requests with HTTP 400, which was not explained. The 180306 television build and GrapheneOS's 26.40.32 both declare the provider, so a phone build for Android 12 or later, variant 190300, should too. Check for it in the manifest first.
 - The 040300 variant also needed two app compatibility rules switched off to run at all: `DYNAMIC_RECEIVER_EXPLICIT_EXPORT_REQUIRED`, or it crashes, and `218865702` (read-only code files), or DroidGuard, Google's device check, cannot load. This was done only on the trial phone and is not part of any product. A build for newer Android should need neither.
+- A current Play services package will not be enough by itself. On the ARM64 virtual phone Google's sign-in page needs a WebView, and the default product has none; the [Redmi Note 5 Pro report](whyred.md) has the evidence. GrapheneOS builds Vanadium's WebView for 64-bit processors only, so an SPH-L720 variant with a WebView needs a maintained 32-bit ARM build from another source.
 - Still unknown: whether Google accepts a sign-in from this phone, and whether app downloads and push messages work. Those need that package and the owner's account.
 - GrapheneOS's GmsCompat configuration is versioned against the builds it redistributes, so ARMv7 builds from Google need their own compatibility check.
 

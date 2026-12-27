@@ -1,6 +1,9 @@
 # A Qualcomm phone's own firmware partition is mounted on the second.
-firmware_directories /vendor/firmware/ /vendor/firmware_mnt/image/
+firmware_directories /vendor/firmware/ /vendor/firmware/modem/image/
 
 /dev/dri/card0            0660   system     graphics
 /dev/dri/renderD128       0666   system     graphics
 /dev/rtc0                 0640   system     system
+
+/sys/class/backlight/*  bl_power    0664  system  system
+/sys/class/backlight/*  brightness  0664  system  system

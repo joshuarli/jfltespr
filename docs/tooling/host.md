@@ -17,6 +17,7 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `kernel-whyred`, `build-whyred` | The Redmi Note 5 Pro's kernel, Android images, and a boot image for each display panel |
 | `mesa-whyred` | Mesa's OpenGL ES driver for the Redmi Note 5 Pro's graphics processor, compiled apart from the images |
 | `check-jfltespr`, `check-whyred` | The phone's finished images taken apart and checked, as described below |
+| `rehearse-jfltespr`, `rehearse-whyred` | A phone's own Android images on the virtual phone's kernel and hardware, with the same checks |
 | `probe-virtual-armv7`, `probe-virtual-arm64` | The locked kernel booted alone with the kernel and binder probe |
 | `report-virtual-arm64` | The phones' diagnostic boot program, run on that kernel |
 | `bpf-virtual-armv7` | Android's network BPF programs loaded one by one on the ARMv7 guest |
@@ -65,23 +66,23 @@ The UWB service restarts in a loop because the emulator has no UWB device.
 
 ## The Arm virtual phones
 
-`device/virt` holds the virtual phones, and `device/virt_arm` and `device/virt_arm64` add only the processor. Both are built on Cuttlefish's vendor side, without radio, Bluetooth, GNSS, camera, NFC and UWB hardware. `tools/virt_arm.xsh` packs the images into one disk with a verified-boot chain and boots it with the mainline kernel. The checks are the emulator's, plus one that the virtual display shows a picture and changes with the app, which an Android screenshot cannot prove. The ARM64 one takes `--target=virtual-arm64`. Results go to `virt-phone/results` or `virt-arm64-phone/results` in the cache.
+`device/virt` holds the virtual phones, and `device/virt_arm` and `device/virt_arm64` add only the processor. Both are built on Cuttlefish's vendor side, without radio, Bluetooth, GNSS, camera, NFC and UWB hardware. `tools/virt_arm.xsh` packs the images into one disk with a verified-boot chain and boots it with the mainline kernel. The checks are the emulator's, plus one that the virtual display shows a picture and changes with the app, which an Android screenshot cannot prove. The ARM64 one takes `--target=virtual-arm64`. Results go to `TARGET-phone/results` in the cache.
 
 On the Linux host the processor is emulated, not virtualized, so it is slow: on a busy host first boots took 6 to 14 minutes and cold boots 4 to 6. Its timings say nothing about the phone.
 
-An Apple silicon Mac runs the ARM64 phone under its own hypervisor. It needs Homebrew's QEMU, and the packed images from the Linux host, where `make boot-virtual-arm64` leaves them:
+An Apple silicon Mac runs the ARM64 phone under its own hypervisor. It needs Homebrew's QEMU, and the packed images from the Linux host, where `tools/virt_arm.xsh --target=virtual-arm64 --pack-only` or `make boot-virtual-arm64` leaves them:
 
 ```sh
 cache=.cache/jfltespr
 mkdir -p ~/$cache
-rm -rf ~/$cache/virt-arm64-phone/image
-ssh BUILD-HOST "cd $cache && tar -c --exclude=image/data.img virt-arm64-phone/image out/apk | gzip -1" | tar -xz -C ~/$cache
+rm -rf ~/$cache/virtual-arm64-phone/image
+ssh BUILD-HOST "cd $cache && tar -c --exclude=image/data.img virtual-arm64-phone/image out/apk | gzip -1" | tar -xz -C ~/$cache
 sh bootstrap/buildlib-tasks tools/virt_arm.xsh --target=virtual-arm64
 ```
 
 There is no container on the Mac, so QEMU itself cuts the guest off from every network; only the checks' own test server is passed through. `adb` comes from Google's platform tools at the version in the lock.
 
-The product is minimal and has no WebView. The `jfltespr_exclusions` module in `device/common/Android.bp` names every package left out; installing it keeps them out of the images. That removes calls, messages, camera and NFC payment services, the gallery, calendar, contacts, clock, backup and the other optional apps: 94 packages remain of 152. `device/virt/packages.txt` lists what remains, and the run fails when the phone differs from it, advertises an excluded feature or runs an excluded service.
+The product is minimal and has no WebView. The `jfltespr_exclusions` module in `device/common/Android.bp` names every package left out; installing it keeps them out of the images. That removes calls, messages, camera and NFC payment services, the gallery, calendar, contacts, clock, backup and the other optional apps. The `packages.txt` files in `device` list what remains, and the run fails when the phone differs from it, advertises an excluded feature or runs an excluded service.
 
 Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB modules hold classes that Android loads at startup, and the call and message databases answer system queries. The run checks that no Bluetooth, camera, GNSS, NFC, radio or UWB process exists.
 
@@ -96,6 +97,8 @@ Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB 
 On the SPH-L720, Android's logical partitions live inside the `system` partition, and `cache` and `fota` hold `/metadata` and `/misc`. On both phones all drawing is done by the processor, and keys are protected by software only.
 
 `make check-whyred` and `make check-jfltespr` take the finished images apart with `tools/inspect.xsh`. They compare the boot images with what the bootloader accepts, and look for images that exceed their partition, firmware that is not in the board's `firmware.json`, excluded packages, services without a program, missing libraries, and hardware interfaces that Android and the vendor side disagree on. The result is in `inspect/TARGET/report.json` in the cache. These checks cannot show that a phone starts.
+
+`make rehearse-whyred` and `make rehearse-jfltespr` go one step further: they start the phone's unmodified system and vendor images, and the ramdisk of its boot image, on the virtual phone's kernel and hardware. The guest has the phone's screen size and its smallest memory. That runs the phone's own SELinux policy, services, settings and packages, and has found faults that no offline check did. It says nothing about the phone's kernel, drivers, firmware or bootloader. Its adb is closed as on the real phone, so `tools/vm/console.py` opens it over the debug build's serial console and keeps the phone awake. The network check is skipped, because the phone's only network is Wi-Fi. An Apple silicon Mac rehearses `whyred` the way it runs the ARM64 phone; the images are in `whyred-rehearsal`.
 
 ## Targets and kernels
 

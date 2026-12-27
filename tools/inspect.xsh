@@ -106,6 +106,8 @@ proc firmware(place: Path, target: registry.Target) -> Result[Check, Error] {
   if vendor.exists()? {
     for entry in fs.walk(vendor, gitignore: false, hidden: true)? |> where .kind == "file" {
       let relative = f"{entry.path}".split("/vendor/firmware/")[1]
+      # A copy of the manifest keeps the mount point of the phone's own firmware in the image.
+      continue when hash.sha256(entry.path)? == hash.sha256(fp"{root}/device/{target.device}/firmware.json")?
       if relative not in known { wrong += [f"{relative} is not in the manifest"] }
     }
   }
@@ -116,7 +118,7 @@ proc firmware(place: Path, target: registry.Target) -> Result[Check, Error] {
 proc packages(place: Path) -> Result[Check, Error] {
   let excluded = [line.trim().split("\"")[1] for line in fp"{root}/device/common/Android.bp".read_lines()? if line.trim().starts_with("\"") and line.trim().ends_with("\",")]
   var found: List[Str] = []
-  for partition in ["system/system", "system_ext", "product", "vendor"] {
+  for partition in ["system/system", "system/system/system_ext", "system/system/product", "system_ext", "product", "vendor"] {
     for kind in ["app", "priv-app"] {
       let directory = fp"{place}/root/{partition}/{kind}"
       if directory.exists()? { found += [entry.name for entry in fs.children(directory)?] }
@@ -130,10 +132,23 @@ proc packages(place: Path) -> Result[Check, Error] {
   )
 }
 
+## Android finds system_ext and product at the root: mounted from their own images, or linked to where the system image holds them.
+proc roots(place: Path) -> Result[Check, Error] {
+  var wrong: List[Str] = []
+  for name in ["product", "system_ext"] {
+    continue when fp"{place}/root/{name}".exists()?
+    let link = fp"{place}/root/system/{name}"
+    let target = if link.is_symlink() ?? false { link.readlink()?.display() } else { "an empty directory" }
+    if target != f"/system/{name}" { wrong += [f"/{name} is {target}, and no image is mounted there"] }
+  }
+  checked("roots", wrong, "product and system_ext are where Android looks for them")
+}
+
 proc features(place: Path) -> Result[Check, Error] {
-  let declared = [line.split("\"")[1] for line in fp"{root}/device/common/exclusions.xml".read_lines()? if "<unavailable-feature" in line]
+  let source = fp"{root}/device/common/exclusions.xml".read_text()?
+  let declared = [line for line in source.lines() if "<unavailable-feature" in line]
   let installed = fp"{place}/root/vendor/etc/permissions/jfltespr_exclusions.xml"
-  let same = installed.exists()? and installed.read_text()? == fp"{root}/device/common/exclusions.xml".read_text()?
+  let same = installed.exists()? and installed.read_text()? == source
   checked("features", if same { [] } else { ["the image lacks the list of absent features"] }, f"{declared.len()} declared absent")
 }
 
@@ -202,6 +217,7 @@ cli main(name: Str) {
   checks += [
     partitions(place, rules)?,
     firmware(place, target)?,
+    roots(place)?,
     packages(place)?,
     features(place)?,
     libraries(place)?,

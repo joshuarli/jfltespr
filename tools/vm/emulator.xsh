@@ -51,7 +51,7 @@ if ! android.booted(device, "first boot", begun, seconds, machine)? {
   exit 1
 }
 
-android.check_system(device, memory)
+android.check_system(device, memory, true)
 android.check_app_lifecycle(device)
 android.records(device)
 android.power_off(device, first)

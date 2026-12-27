@@ -10,7 +10,7 @@ const place = p"results"
 # Google's packages, by the start of the directory their APK is in. Play services comes first because the store needs it.
 let packages = [{name: "com.google.android.gms", directory: "gms"}, {name: "com.android.vending", directory: "vending"}]
 let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10, server: "10.0.2.2")
-let guest = phone.Phone(arch:, accelerator: .Tcg, memory:, cores:, device:, seconds: 180)
+let guest = phone.Phone(arch:, accelerator: .Tcg, locked: false, memory:, cores:, screen: phone.Screen(width: args[3] as Int, height: args[4] as Int), device:, seconds: 180)
 
 place.mkdir()
 fp"{place}/checks.txt".write("")

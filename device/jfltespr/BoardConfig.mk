@@ -12,7 +12,7 @@ include device/jfltespr/common/BoardConfigPhone.mk
 # The bootloader reads the oldest boot image format, with the device tree appended to the kernel.
 BOARD_BOOT_HEADER_VERSION := 0
 BOARD_MKBOOTIMG_ARGS := --base 0x80200000 --pagesize 2048 --kernel_offset 0x8000 --ramdisk_offset 0x2000000 --tags_offset 0x100
-BOARD_KERNEL_CMDLINE := androidboot.hardware=jfltespr androidboot.boot_devices=soc/12400000.mmc loop.max_part=7
+BOARD_KERNEL_CMDLINE += androidboot.hardware=jfltespr androidboot.boot_devices=soc/12400000.mmc
 
 # Partition sizes are the phone's, from the LineageOS board files. Its `system` partition holds Android's logical
 # partitions, and its `cache` partition, which this Android does not use, is mounted as /metadata.

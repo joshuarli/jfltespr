@@ -3,7 +3,7 @@
 use registry
 
 ## HEADER are lines that `unpack_bootimg` prints for a boot image the bootloader accepts. BOOT and PARTITIONS are sizes in bytes; when SHARED is set, all other images share one partition of that size.
-## COMPATIBLE is the device tree's name, with PANEL standing for the display panel where PANELS lists some. HARDWARE is what `androidboot.hardware` says.
+## COMPATIBLE is the device tree's name, with PANEL standing for the display panel where PANELS lists some. HARDWARE is what `androidboot.hardware` says. IMAGES maps a partition to the built image it gets, and MISC is the partition mounted as /misc.
 export type Layout = {
   header: List[Str],
   boot: Int,
@@ -12,6 +12,8 @@ export type Layout = {
   compatible: Str,
   panels: List[Str],
   hardware: Str,
+  images: Map[Str],
+  misc: Str,
 }
 
 # A file that may be put in the images, with where it came from.
@@ -46,6 +48,8 @@ export pure layout(target: Str) -> Layout? {
       compatible: "samsung,jfltespr",
       panels: [],
       hardware: "jfltespr",
+      images: {system: "super.img"},
+      misc: "fota",
     )
     "whyred" => Layout(
       header: ["boot image header version: 0", "page size: 4096"],
@@ -55,6 +59,8 @@ export pure layout(target: Str) -> Layout? {
       compatible: "xiaomi,whyred-PANEL",
       panels: registry.WHYRED_PANELS,
       hardware: "whyred",
+      images: {system: "system.img", vendor: "vendor.img"},
+      misc: "misc",
     )
     else => null
   }

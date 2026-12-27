@@ -1,0 +1,36 @@
+Link /product and /system_ext into a system image that holds them
+
+Without Make, Soong always creates both as empty directories to mount partitions
+on. A device that keeps them inside its system image has no such partitions, so
+Android found neither its launcher and settings nor its second policy file. Make
+creates links instead.
+
+diff --git a/build/soong/fsgen/filesystem_creator.go b/build/soong/fsgen/filesystem_creator.go
+--- a/build/soong/fsgen/filesystem_creator.go
++++ b/build/soong/fsgen/filesystem_creator.go
+@@ -1035,7 +1035,24 @@
+ 		}
+ 
+ 		fsProps.Base_dir = proptools.StringPtr("system")
+-		fsProps.Dirs = proptools.NewSimpleConfigurable(commonPartitionDirs)
++		// What the system image holds itself is a link in its root, not a directory to mount on.
++		dirs := commonPartitionDirs
++		for _, part := range []struct{ name, path string }{
++			{"product", ctx.DeviceConfig().ProductPath()},
++			{"system_ext", ctx.DeviceConfig().SystemExtPath()},
++		} {
++			if part.path != "system/"+part.name {
++				continue
++			}
++			dirs = android.RemoveListFromList(dirs, []string{part.name})
++			fsProps.Symlinks = append(fsProps.Symlinks,
++				filesystem.SymlinkDefinition{
++					Target: proptools.StringPtr("/" + part.path),
++					Name:   proptools.StringPtr(part.name),
++				},
++			)
++		}
++		fsProps.Dirs = proptools.NewSimpleConfigurable(dirs)
+ 		fsProps.Security_patch = proptools.StringPtr(ctx.Config().PlatformSecurityPatch())
+ 		fsProps.Stem = proptools.StringPtr("system.img")
+ 	case "system_ext":

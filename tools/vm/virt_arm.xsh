@@ -8,6 +8,10 @@ let memory = args[1] as Int
 let cores = args[2] as Int
 let boots = args[3] as Int
 let seconds = args[4] as Int
+# The product's directory in `device/`, and whether it is made for a real phone.
+let product = args[5]
+let real = args[6] == "real"
+let screen = phone.Screen(width: args[7] as Int, height: args[8] as Int)
 const place = p"results"
 let root = process.script_path()?.resolve()?.parent().parent().parent()
 let accelerator = phone.accelerator(arch)?
@@ -18,7 +22,7 @@ let device = android.Device(
   patience: phone.patience(accelerator),
   server: phone.server(accelerator),
 )
-let guest = phone.Phone(arch:, accelerator:, memory:, cores:, device:, seconds:)
+let guest = phone.Phone(arch:, accelerator:, locked: real, memory:, cores:, screen:, device:, seconds:)
 let machine = f"{memory} MiB, {cores} vCPU, {accelerator} {phone.processor(arch, accelerator)}"
 
 ## The virtual display's picture, saved as NAME, and its number of colors. A blank display has one or two, and text has many.
@@ -51,7 +55,7 @@ proc check_exclusions() {
   fp"{place}/packages-found.txt".write(f"{packages}\n")
   let listed = [
     line
-    for directory in ["virt", f"virt_{arch}"] if fp"{root}/device/{directory}/packages.txt".exists()?
+    for directory in ["common", @if real { [] } else { ["virt"] }, product] if fp"{root}/device/{directory}/packages.txt".exists()?
     for line in fp"{root}/device/{directory}/packages.txt".read_lines()?
   ] |> sort
   fp"{place}/packages-listed.txt".write(f"{listed.join("\n")}\n")
@@ -91,7 +95,9 @@ proc tap(nodes: List[Str], label: Str) {
 proc check_setup() {
   let deadline = time.monotonic()? + 180 * device.patience * 1000000000
   var taps: List[Str] = []
-  while time.monotonic()? < deadline and "QuickstepLauncher" not in android.shell(device, "dumpsys window | grep mCurrentFocus=") {
+  let state = "settings get global device_provisioned; settings get secure user_setup_complete"
+  # The home screen can show for a moment between two pages, so only Android's own record says that setup is over.
+  while time.monotonic()? < deadline and android.shell(device, state).lines() != ["1", "1"] {
     let _ = android.shell(device, "input keyevent KEYCODE_WAKEUP")
     let nodes = labels()?
     for label in ["Set up without Wi-Fi", "Skip anyway", "Skip", "Not now", "Next", "Start"] {
@@ -102,7 +108,7 @@ proc check_setup() {
     }
     time.sleep(5s)
   }
-  let finished = android.shell(device, "settings get global device_provisioned; settings get secure user_setup_complete").lines()
+  let finished = android.shell(device, state).lines()
   android.report(device, "first-boot setup", finished == ["1", "1"], f"tapped {taps.join(", ")}")
   let home = android.appears(device, "uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1; cat /data/local/tmp/screen.xml", "text=\"Settings\"", 60)?
   let icons = [node.split("text=\"")[1].split("\"")[0] for node in labels()?]
@@ -111,6 +117,8 @@ proc check_setup() {
 
 place.mkdir()
 fp"{place}/checks.txt".write("")
+# Its server would outlive this run where no container ends it.
+defer { let _ = android.host(device, ["kill-server"]) }
 let begun = time.monotonic()?
 let first = phone.start(guest, 1, [])?
 defer first.cancel()
@@ -123,7 +131,7 @@ if ! android.booted(device, "first boot", begun, seconds, machine)? {
 check_setup()
 # A slow guest would lock between two checks.
 let _ = android.shell(device, "svc power stayon true; locksettings set-disabled true")
-android.check_system(device, memory)
+android.check_system(device, memory, ! real)
 check_display()
 check_exclusions()
 android.check_app_lifecycle(device)

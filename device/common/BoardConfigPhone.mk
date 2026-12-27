@@ -18,6 +18,9 @@ TARGET_USERIMAGES_USE_EXT4 := true
 
 BOARD_VENDOR_SEPOLICY_DIRS += device/jfltespr/common/sepolicy
 
+# The audio service discards sound and records silence until a board has mixer settings that connect its speaker and microphone.
+BOARD_KERNEL_CMDLINE := loop.max_part=7 androidboot.audio.tinyalsa.ignore_output=true androidboot.audio.tinyalsa.simulate_input=true
+
 # The Wi-Fi drivers are used through the kernel's standard wireless interface, like Android's simulated radio.
 BOARD_WLAN_DEVICE := emulator
 BOARD_WPA_SUPPLICANT_DRIVER := NL80211

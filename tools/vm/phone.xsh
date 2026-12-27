@@ -20,8 +20,11 @@ export pure patience(accelerator: Accelerator) -> Int {
   if accelerator == .Hvf { 1 } else { 10 }
 }
 
-## ARCH is the processor, `arm` or `arm64`, and ACCELERATOR executes it. The rest are the guest's memory in MiB, its vCPUs, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
-export type Phone = {arch: Str, accelerator: Accelerator, memory: Int, cores: Int, device: android.Device, seconds: Int}
+## The guest's screen in pixels, held upright.
+export type Screen = {width: Int, height: Int}
+
+## ARCH is the processor, `arm` or `arm64`, and ACCELERATOR executes it. A LOCKED one runs a real phone's images, whose adb has to be opened over the serial console. The rest are the guest's memory in MiB, its vCPUs, its screen in pixels, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
+export type Phone = {arch: Str, accelerator: Accelerator, locked: Bool, memory: Int, cores: Int, screen: Screen, device: android.Device, seconds: Int}
 
 ## The QEMU program for ARCH.
 export pure program(arch: Str) -> Str {
@@ -56,10 +59,10 @@ pure console(place: Path, number: Int, boot: Int) -> List[Str] {
 
 ## Start the phone with the QEMU arguments EXTRA. Its logs carry the number BOOT.
 export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error] -> Result[ProcessHandle, Error] {
-  let {arch, accelerator, memory, cores, device} = phone
+  let {arch, accelerator, memory, cores, screen, device} = phone
   let place = device.place
   let qemu = process.which(program(arch))?
-  run rm -f fp"{monitor}.in" fp"{monitor}.out"
+  run rm -f fp"{monitor}.in" fp"{monitor}.out" serial.sock
   run mkfifo fp"{monitor}.in" fp"{monitor}.out"
   var ports: List[Str] = []
   for number in range(0, consoles) { ports += console(place, number, boot) }
@@ -83,8 +86,10 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
     "none",
     "-monitor",
     f"pipe:{monitor}",
+    "-chardev",
+    f"socket,id=serial,path=serial.sock,server=on,wait=off,logfile={place}/kernel-{boot}.log",
     "-serial",
-    f"file:{place}/kernel-{boot}.log",
+    "chardev:serial",
     "-kernel",
     "image/kernel",
     "-initrd",
@@ -104,7 +109,7 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
     "-device",
     "virtio-net-pci-non-transitional,netdev=net",
     "-device",
-    "virtio-gpu-pci,xres=720,yres=1280",
+    f"virtio-gpu-pci,xres={screen.width},yres={screen.height}",
     "-device",
     "virtio-keyboard-pci",
     "-device",
@@ -125,6 +130,13 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
 export proc attach(phone: Phone, machine: ProcessHandle, begun: Int) -> Result[Unit, Error] {
   let {device, seconds} = phone
   let deadline = begun + seconds * device.patience * 1000000000
+  if phone.locked {
+    let key = fp"{e"HOME"?}/.android/adbkey"
+    key.parent().mkdir()
+    if ! key.exists()? { run ${device.adb} keygen $key }
+    let script = process.script_path()?.resolve()?.parent() / "console.py"
+    run python3 $script serial.sock fp"{key}.pub" f"{seconds * device.patience}"
+  }
   while time.monotonic()? < deadline {
     let _ = android.host(device, ["disconnect", device.serial])?
     let _ = android.host(device, ["connect", device.serial])?

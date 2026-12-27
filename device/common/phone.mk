@@ -47,7 +47,6 @@ PRODUCT_PACKAGES += \
     com.android.hardware.keymint.rust_nonsecure
 
 PRODUCT_PACKAGES += \
-    android.hardware.audio.parameter_parser.example_service \
     android.hardware.drm-service.clearkey \
     android.hardware.health-service.example \
     android.hardware.media.c2-default-service \
@@ -55,11 +54,14 @@ PRODUCT_PACKAGES += \
     com.android.hardware.power \
     com.android.hardware.usb \
     com.android.hardware.wifi \
-    com.google.cf.wpa_supplicant
+    com.google.cf.wpa_supplicant \
+    jfltespr_audio_policy
+
+# This property belongs to the system, so the vendor image may not set it.
+PRODUCT_PRODUCT_PROPERTIES += persist.sys.usb.config=adb
 
 PRODUCT_VENDOR_PROPERTIES += \
     media.c2.hal.selection=aidl \
-    persist.sys.usb.config=adb \
     persist.sys.zram_enabled=1 \
     ro.carrier=unknown \
     ro.surface_flinger.running_without_sync_framework=true \

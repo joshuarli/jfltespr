@@ -1,6 +1,8 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, device/jfltespr/common/system.mk)
 $(call inherit-product, device/jfltespr/common/phone.mk)
+# The system image also holds system_ext and product, which this rule keeps out of it.
+PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS := false
 
 PRODUCT_NAME := whyred_phone
 # The boot image holds the only ramdisk, so the phone's first-stage fstab goes in the generic one.
@@ -16,7 +18,7 @@ PRODUCT_COPY_FILES += \
         device/jfltespr/firmware/$(file):$(TARGET_COPY_OUT_VENDOR)/firmware/$(file))
 
 # The phone's modem partition is mounted over this directory, which must exist in the image.
-PRODUCT_COPY_FILES += device/jfltespr/whyred/firmware.json:$(TARGET_COPY_OUT_VENDOR)/firmware_mnt/firmware.json
+PRODUCT_COPY_FILES += device/jfltespr/whyred/firmware.json:$(TARGET_COPY_OUT_VENDOR)/firmware/modem/firmware.json
 
 PRODUCT_PACKAGES += \
     fstab.whyred \

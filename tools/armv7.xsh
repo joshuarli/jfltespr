@@ -16,6 +16,7 @@ proc build_probe(arch: registry.Arch, probe: Probe) -> Result[Path, Error] {
   let place = fp"{cache}/vm"
   place.mkdir()
   let tree = "/work/grapheneos"
+  guard let phone = registry.find("virtual-armv7") else { fail "the registry has no ARMv7 virtual phone" }
   let command = match probe {
     Kernel => ["/repo/tools/vm/build_probe.sh", f"{arch}", "/repo/tests/kernel/probe_init.c"]
     Report => ["/repo/tools/vm/build_probe.sh", f"{arch}", "/repo/tools/phone/report_init.c"]
@@ -27,7 +28,7 @@ proc build_probe(arch: registry.Arch, probe: Probe) -> Result[Path, Error] {
     ]
     Userspace => [
       "/repo/tools/vm/build_userspace.sh",
-      "/work/out/virtual-armv7/target/product/virt_arm",
+      f"/work/out/{phone.output}/target/product/{phone.device}",
       "/repo/tests/armv7/mount_init.c",
       "/repo/tests/armv7/userspace_probe.sh",
     ]

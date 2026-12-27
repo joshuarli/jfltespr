@@ -12,9 +12,10 @@ let sysroot = fp"{cache}/out/arm64/soong/ndk/sysroot"
 let place = fp"{cache}/mesa"
 
 if ! sysroot.exists()? {
-  eprint f"{sysroot} is missing; run the ndk-whyred step"
+  eprint f"{sysroot} is missing; build whyred first"
   exit 1
 }
+host.unpacked(lock.meson.url, lock.meson.sha256, fp"{cache}/meson")
 run rm -rf -- $place
 place.mkdir()
 let box = host.Container(
@@ -22,6 +23,7 @@ let box = host.Container(
   binds: [
     host.Bind(source: place, path: "/work", writable: true),
     host.Bind(source: root, path: "/repo", writable: false),
+    host.Bind(source: fp"{cache}/meson", path: "/meson", writable: false),
     host.Bind(source: sysroot, path: "/sysroot", writable: false),
     host.Bind(source: fp"{tree}/external/mesa3d", path: "/mesa", writable: false),
     host.Bind(source: fp"{tree}/external/libdrm", path: "/libdrm", writable: false),

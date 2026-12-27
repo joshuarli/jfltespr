@@ -1,0 +1,3 @@
+get_prop(hal_keymint_default, serialno_prop)
+# The software Gatekeeper gives Keystore the secret they share.
+hal_client_domain(keystore, hal_gatekeeper)

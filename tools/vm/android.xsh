@@ -122,8 +122,8 @@ proc in_front(device: Device, name: Str, activity: Str) {
   report(device, name, appears(device, focused, activity, 60)?, shell(device, focused))
 }
 
-## Security mode, memory, launcher, Settings, input, and an HTTP request to a server this starts on the host side.
-export proc check_system(device: Device, memory: Int) -> Result[Unit, Error] {
+## Security mode, memory, launcher, Settings, input, and, for a phone that is WIRED, an HTTP request to a server this starts on the host side.
+export proc check_system(device: Device, memory: Int, wired: Bool) -> Result[Unit, Error] {
   let served = fp"{device.place}/served"
   served.mkdir()
   fp"{served}/token".write("jfltespr-network")
@@ -142,6 +142,11 @@ export proc check_system(device: Device, memory: Int) -> Result[Unit, Error] {
   # Android ignores Home until it hears that the lock screen is gone, which can take seconds, so press it again like a person would.
   let home = appears(device, f"input keyevent KEYCODE_HOME; {focused}", "QuickstepLauncher", 60)?
   report(device, "input", home, shell(device, focused))
+  if ! wired {
+    print "check SKIP network: this phone's only network is Wi-Fi, which needs its hardware"
+    return
+  }
+
   let online = appears(device, "dumpsys connectivity", "CONNECTED extra", 60)?
   let reply = shell(device, f"printf 'GET /token HTTP/1.0\r\n\r\n' | nc -w 20 {device.server} 8000")
   report(device, "network", online and "jfltespr-network" in reply, reply)

@@ -5,14 +5,21 @@ set -eu
 api=$1
 target=aarch64-linux-android$api
 cxx=/clang/android_libc++/ndk/aarch64
+mkdir -p "sysroot/usr/lib/aarch64-linux-android/$api"
+ln -s /sysroot/usr/include sysroot/usr/include
+# An Android build fills only the parts of its NDK it uses itself: the newest stub libraries, and the start files of level 31.
+ln -s /sysroot/usr/lib/aarch64-linux-android/current/*.so /sysroot/usr/lib/aarch64-linux-android/31/crt*.o "sysroot/usr/lib/aarch64-linux-android/$api"
+# Meson probes the compiler with programs and Mesa links a few of its tests, which are never run, so a library's start files do for them.
+ln -s crtbegin_so.o "sysroot/usr/lib/aarch64-linux-android/$api/crtbegin_dynamic.o"
+ln -s crtend_so.o "sysroot/usr/lib/aarch64-linux-android/$api/crtend_android.o"
 cp -R /mesa source
 cp -R /libdrm source/subprojects/libdrm
 printf '%s\n' '[wrap-file]' 'directory = libdrm' '' '[provide]' 'dependency_names = libdrm' > source/subprojects/libdrm.wrap
 
 cat > cross.ini <<EOF
 [binaries]
-c = ['/clang/bin/clang', '--target=$target', '--sysroot=/sysroot']
-cpp = ['/clang/bin/clang++', '--target=$target', '--sysroot=/sysroot', '-nostdinc++', '-isystem', '$cxx/include/c++/v1']
+c = ['/clang/bin/clang', '--target=$target', '--sysroot=$PWD/sysroot']
+cpp = ['/clang/bin/clang++', '--target=$target', '--sysroot=$PWD/sysroot', '-nostdinc++', '-isystem', '$cxx/include/c++/v1', '-isystem', '/clang/include/c++/v1']
 ar = '/clang/bin/llvm-ar'
 strip = '/clang/bin/llvm-strip'
 c_ld = 'lld'
@@ -29,14 +36,14 @@ cpu = 'armv8'
 endian = 'little'
 EOF
 
-meson setup build source --cross-file cross.ini --wrap-mode=nodownload --buildtype=release --prefix=/vendor --libdir=lib64 \
+python3 -B /meson/meson.py setup build source --cross-file cross.ini --wrap-mode=nodownload --buildtype=release --prefix=/vendor --libdir=lib64 \
     -Dplatforms=android -Dplatform-sdk-version="$api" -Dandroid-stub=true -Dandroid-libbacktrace=disabled \
-    -Dgallium-drivers=freedreno -Dvulkan-drivers= -Dfreedreno-kmds=msm -Dallow-fallback-for=libdrm \
+    -Dgallium-drivers=freedreno -Dvulkan-drivers= -Dfreedreno-kmds=msm -Dallow-fallback-for=libdrm -Dlibdrm:default_library=static \
     -Degl=enabled -Dgles1=disabled -Dgles2=enabled -Dopengl=false -Dgbm=disabled -Dglx=disabled \
     -Degl-lib-suffix=_mesa -Dgles-lib-suffix=_mesa -Dunversion-libgallium=true \
     -Dllvm=disabled -Dzstd=disabled -Dexpat=disabled -Dxmlconfig=disabled -Dbuild-tests=false
 ninja -C build -j8
-DESTDIR=$PWD/install meson install -C build --no-rebuild > /dev/null
+DESTDIR=$PWD/install python3 -B /meson/meson.py install -C build --no-rebuild > /dev/null
 
 # Only libraries Android gives to vendor processes, or built here, may be needed.
 allowed=' libc.so libm.so libdl.so liblog.so libz.so libcutils.so libhardware.so libnativewindow.so libsync.so '

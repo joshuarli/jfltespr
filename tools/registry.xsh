@@ -19,7 +19,10 @@ export type Kernel = {
   image: Str,
 }
 
-## One Android product. DEVICE is its directory in `device/` and its name in Android's build output. PATCHES are directories in `patches/`, applied in this order. MODULES are host tools built with it. OUTPUT is its directory below `out` in the cache; targets compiled for the same processor share one, where Soong keeps each device's images apart. MODEL is the phone it may be written to.
+## A screen, held upright.
+export type Screen = {width: Int, height: Int}
+
+## One Android product. DEVICE is its directory in `device/` and its name in Android's build output. PATCHES are directories in `patches/`, applied in this order. MODULES are host tools built with it. OUTPUT is its directory below `out` in the cache; targets compiled for the same processor share one, where Soong keeps each device's images apart. MODEL is the phone it may be written to. MEMORY, in MiB, and SCREEN, in pixels, are the least a real phone has, or what a virtual one is given.
 export type Target = {
   name: Str,
   arch: Arch,
@@ -31,6 +34,8 @@ export type Target = {
   output: Str,
   packaging: Packaging,
   model: Str?,
+  memory: Int,
+  screen: Screen,
 }
 
 ## The device trees of one phone sold with different display panels, by panel.
@@ -96,6 +101,8 @@ export pure all() -> List[Target] {
       output: "virtual-x86_64",
       packaging: .Emulator,
       model: null,
+      memory: 2048,
+      screen: Screen(width: 720, height: 1280),
     ),
     Target(
       name: "virtual-armv7",
@@ -105,9 +112,11 @@ export pure all() -> List[Target] {
       kernel: "virt",
       patches: ["build", "mainline", "product", "armv7"],
       modules: ["sgdisk"],
-      output: "virtual-armv7",
+      output: "armv7",
       packaging: .Qemu,
       model: null,
+      memory: 2048,
+      screen: Screen(width: 720, height: 1280),
     ),
     Target(
       name: "virtual-arm64",
@@ -120,6 +129,8 @@ export pure all() -> List[Target] {
       output: "arm64",
       packaging: .Qemu,
       model: null,
+      memory: 2048,
+      screen: Screen(width: 720, height: 1280),
     ),
     Target(
       name: "jfltespr",
@@ -129,9 +140,11 @@ export pure all() -> List[Target] {
       kernel: "jfltespr",
       patches: ["build", "mainline", "product", "armv7"],
       modules: [],
-      output: "jfltespr",
+      output: "armv7",
       packaging: .BootImage,
       model: "SPH-L720",
+      memory: 2048,
+      screen: Screen(width: 1080, height: 1920),
     ),
     Target(
       name: "whyred",
@@ -144,6 +157,8 @@ export pure all() -> List[Target] {
       output: "arm64",
       packaging: .BootImage,
       model: "whyred",
+      memory: 3072,
+      screen: Screen(width: 1080, height: 2160),
     ),
   ]
 }
@@ -163,6 +178,15 @@ export pure find(name: Str) -> Target? {
 export pure kernel(board: Str) -> Kernel? {
   for entry in kernels() { return entry when entry.board == board }
   null
+}
+
+## The kernel TARGET runs on under QEMU: its own, or for a real phone the virtual one of the same processor.
+export pure virtual_kernel(target: Target) -> Kernel? {
+  match target.packaging {
+    Emulator => null
+    Qemu => kernel(target.kernel ?? "")
+    BootImage => kernel(if target.arch == .Arm { "virt" } else { "virt-arm64" })
+  }
 }
 
 ## Where the kernel build of KERNEL, whose output is in OUT, leaves its images.

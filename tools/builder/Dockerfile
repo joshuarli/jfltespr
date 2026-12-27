@@ -10,7 +10,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       bc bison build-essential cpio curl diffutils file flex fontconfig fonts-dejavu-core \
       gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf git gnupg hostname kmod libc6-dev-arm64-cross libc6-dev-armhf-cross libelf-dev libfreetype6 libncurses-dev \
-      libssl-dev lz4 meson openssh-client openssl pahole pkg-config procps python3 python3-mako python3-yaml qemu-system-arm qemu-utils repo rsync \
+      libssl-dev lz4 ninja-build openssh-client openssl pahole pkg-config procps python3 python3-mako python3-packaging python3-yaml qemu-system-arm qemu-utils repo rsync \
       e2fsprogs unzip xz-utils zip \
       libgl1 libnss3 libpulse0 libx11-xcb1 libxcb-cursor0 libxcomposite1 libxcursor1 libxdamage1 \
       libxi6 libxkbfile1 libxtst6 \

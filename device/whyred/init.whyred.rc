@@ -1,6 +1,10 @@
 on init
     setprop sys.usb.controller a800000.usb
 
+# Suspend is reported not to work on this kernel, and a phone that cannot wake looks dead. Remove this once it has been tried.
+on early-boot
+    write /sys/power/wake_lock whyred
+
 on post-fs-data
     mkdir /data/vendor/tmp 0700 root root
     start tqftpserv

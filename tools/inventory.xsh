@@ -17,7 +17,7 @@ let system: Map[Str] = {
   partitions: "ls -l /dev/block/bootdevice/by-name; cat /proc/partitions",
   command_line: "cat /proc/cmdline",
   panel: "cat /sys/class/graphics/fb0/msm_fb_panel_info; getprop | grep -i panel",
-  firmware: "ls -l /vendor/firmware_mnt/image /vendor/firmware",
+  firmware: "ls -l /vendor/firmware/modem/image /vendor/firmware",
   memory: "cat /proc/meminfo",
 }
 

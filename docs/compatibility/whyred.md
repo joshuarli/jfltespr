@@ -1,6 +1,6 @@
 # Xiaomi Redmi Note 5 Pro (`whyred`)
 
-What is known about running this Android on the phone, and the first steps to take with one. No phone has been used yet. The images are built and checked offline by `make check-whyred`; the results are in the [roadmap](../roadmap.md).
+What is known about running this Android on the phone, and the first steps to take with one. No phone has been used yet. The images are built, and checked offline by `make check-whyred`; `make rehearse-whyred` boots their Android on a virtual phone. The state of each part is in the [roadmap](../roadmap.md).
 
 ## The phone
 
@@ -33,6 +33,22 @@ The names `Redmi Note 5` and `Redmi Note 5 Plus` also belong to another phone, `
 
 **Keys.** Keys and lock screen attempts are protected by software only. The phone's secure hardware runs firmware from 2018 or 2019 that this project cannot update, and nothing here uses it. With the bootloader unlocked, no image is verified at start. This is not GrapheneOS's level of protection.
 
+**Sound.** Android's sound service runs and discards what it is given, because the mixer settings that connect the speaker have not been written for this phone. They need the phone to be tried.
+
+**Sleep.** A donor project reports that the phone does not wake up again. `init.whyred.rc` therefore keeps the kernel from suspending, which costs battery life. Remove that line to test sleep.
+
+## Weaker than GrapheneOS
+
+The images have GrapheneOS's app sandbox and its unprivileged Google Play. They do not have these of its protections:
+
+| Missing | Why |
+| --- | --- |
+| Verified boot | The bootloader stays unlocked, and images are signed with public test keys |
+| Hardware-backed keys and lock screen attempts | Software only. The phone's secure firmware is out of support |
+| Encryption of file system metadata | Mainline Linux has no `dm-default-key`. File contents and names are encrypted |
+| GrapheneOS's kernel, and its per-app SELinux switches such as for native debugging | The kernel is mainline Linux with the SDM660 community's changes |
+| Current firmware for the modem, Wi-Fi and boot chain | Xiaomi's last release is all there is |
+
 ## Never do
 
 - **Do not flash an older MIUI.** Phones that answer 4 to `fastboot getvar anti` can stop working for good when firmware with a lower number is written, above all through a custom recovery. Owners report that repair then needs an authorized Xiaomi service account.
@@ -52,6 +68,12 @@ Each step ends with a decision. Steps 1 to 4 write nothing to the phone. The own
 
 **Going back.** Write the `boot`, `system`, `vendor`, `cache` and `userdata` images of the package from step 3 with `fastboot flash`. Do not run its `flash_all_lock` script, which locks the bootloader. When a start fails before Android has a log, start the diagnostic image again: the kernel keeps the last messages in memory at `0xa0000000` across a restart, unless the bootloader clears it.
 
+## What the rehearsal showed
+
+`make rehearse-whyred` starts the phone's Android images on the ARM64 virtual phone, as [Host tooling](../tooling/host.md) explains. With SELinux enforcing, 3 GiB and a 1080 × 2160 screen they pass first-boot setup, home screen, Settings, input, display, app install, update and removal, the app sandbox, the package and feature lists, and a second cold start. The first runs found faults that a phone would have had too, all fixed: Android waited forever for a missing sound configuration; `/product` and `/system_ext` were empty; and the vendor side's SELinux policy denied shared memory, the shared secret between lock screen and key service, and the backlight.
+
+`rmtfs` and `tqftpserv` restart over and over there, because the virtual phone has no modem processor.
+
 ## Questions only the phone can answer
 
 | Question | How it is answered |
@@ -64,5 +86,6 @@ Each step ends with a decision. Steps 1 to 4 write nothing to the phone. The own
 | Does Wi-Fi start, and which calibration does the radio ask for? | `qmi` lines of the kernel log in step 5 |
 | Are the paths in `device/whyred/sepolicy/genfs_contexts` right? | SELinux denials in the log of step 5 |
 | Do charging, battery level and temperature read right? | `power_supply` in step 4. Watch the first charge |
-| Does the phone sleep and wake? A donor project reports that it does not | Step 5 |
+| Does the phone sleep and wake? A donor project reports that it does not | After step 5, without the wake lock in `init.whyred.rc` |
+| Which mixer settings connect speaker and headphones? | By trying the sound card's controls after step 5 |
 | Does Adreno graphics work? | After step 5, with the separately built driver |
