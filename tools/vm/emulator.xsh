@@ -8,7 +8,7 @@ let boots = args[2] as Int
 let seconds = args[3] as Int
 const place = p"/run/results"
 let emulator = process.which("emulator")?
-let device = android.Device(adb: process.which("adb")?, serial: "emulator-5554", place:, patience: 1)
+let device = android.Device(adb: process.which("adb")?, serial: "emulator-5554", place:, patience: 1, server: "10.0.2.2")
 let machine = f"{memory} MiB, {cores} vCPU"
 
 proc start(wipe: Bool, log: Path) -> Result[ProcessHandle, Error] {

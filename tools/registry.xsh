@@ -19,7 +19,7 @@ export type Kernel = {
   image: Str,
 }
 
-## One Android product. DEVICE is its directory in `device/` and its name in Android's build output. PATCHES are directories in `patches/`, applied in this order. MODULES are host tools built with it. MODEL is the phone it may be written to.
+## One Android product. DEVICE is its directory in `device/` and its name in Android's build output. PATCHES are directories in `patches/`, applied in this order. MODULES are host tools built with it. OUTPUT is its directory below `out` in the cache; targets compiled for the same processor share one, where Soong keeps each device's images apart. MODEL is the phone it may be written to.
 export type Target = {
   name: Str,
   arch: Arch,
@@ -28,6 +28,7 @@ export type Target = {
   kernel: Str?,
   patches: List[Str],
   modules: List[Str],
+  output: Str,
   packaging: Packaging,
   model: Str?,
 }
@@ -51,9 +52,19 @@ export pure kernels() -> List[Kernel] {
       arch: .Arm,
       base: "qcom-apq8064_defconfig",
       builtin: true,
-      fragments: ["android", "android-arm", "jfltespr"],
+      fragments: ["android", "android-arm", "builtin", "jfltespr"],
       goals: ["zImage", "qcom/qcom-apq8064-samsung-jfltespr.dtb"],
       image: "zImage-dtb",
+    ),
+    Kernel(
+      board: "virt-arm64",
+      source: "sdm660",
+      arch: .Arm64,
+      base: "sdm660_defconfig",
+      builtin: true,
+      fragments: ["android", "android-arm64", "builtin", "virtio", "virt-arm64"],
+      goals: ["Image"],
+      image: "Image",
     ),
   ]
 }
@@ -69,6 +80,7 @@ export pure all() -> List[Target] {
       kernel: null,
       patches: ["build"],
       modules: ["adb", "sgdisk"],
+      output: "virtual-x86_64",
       packaging: .Emulator,
       model: null,
     ),
@@ -80,6 +92,19 @@ export pure all() -> List[Target] {
       kernel: "virt",
       patches: ["build", "mainline", "product", "armv7"],
       modules: ["sgdisk"],
+      output: "virtual-armv7",
+      packaging: .Qemu,
+      model: null,
+    ),
+    Target(
+      name: "virtual-arm64",
+      arch: .Arm64,
+      product: "jfltespr_virt_arm64",
+      device: "virt_arm64",
+      kernel: "virt-arm64",
+      patches: ["build", "mainline", "product"],
+      modules: ["sgdisk"],
+      output: "arm64",
       packaging: .Qemu,
       model: null,
     ),
@@ -91,6 +116,7 @@ export pure all() -> List[Target] {
       kernel: "jfltespr",
       patches: ["build", "mainline", "product", "armv7"],
       modules: [],
+      output: "jfltespr",
       packaging: .BootImage,
       model: "SPH-L720",
     ),

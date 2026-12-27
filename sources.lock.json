@@ -17,11 +17,25 @@
       "url": "https://github.com/apq8064-mainline/linux",
       "commit": "3faa6e7228a2cece06236a16a1999141c1df809a",
       "build_timestamp": "@1797984000"
+    },
+    "sdm660": {
+      "version": "7.2.15",
+      "url": "https://github.com/sdm660-mainline/linux",
+      "commit": "1bb1c3071574704f29e336a2a78f406a14ad9d12",
+      "build_timestamp": "@1797984000"
     }
   },
   "graalvm": {
     "url": "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz",
     "sha256": "d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0"
+  },
+  "platform_tools_mac": {
+    "url": "https://dl.google.com/android/repository/platform-tools_r37.0.4-darwin.zip",
+    "sha256": "afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045"
+  },
+  "apps": {
+    "url": "https://apps.grapheneos.org",
+    "key": "RWQtZwEu1br1lMh911L3yPOs97cQb9LOks/ALBbqGl21ul695ocWR/ir"
   },
   "images": {
     "builder": {

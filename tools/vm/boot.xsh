@@ -21,7 +21,7 @@ let guest = vm.start(
     "-machine",
     "virt-11.1,highmem=on",
     "-cpu",
-    phone.processor(arch),
+    phone.processor(arch, .Tcg),
     "-smp",
     "4",
     "-m",

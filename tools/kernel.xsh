@@ -13,6 +13,52 @@ pure toolchain(arch: registry.Arch) -> Map[Str] {
   if arch == .Arm { {CROSS_COMPILE: "arm-linux-gnueabihf-"} } else { {LLVM: "/clang/bin/"} }
 }
 
+type Patch = {name: Str, sha256: Str}
+
+type Artifact = {name: Str, bytes: Int, sha256: Str}
+
+type Receipt = {
+  board: Str,
+  version: Str,
+  commit: Str,
+  clang: Str?,
+  patches: List[Patch],
+  fragments: List[Patch],
+  config_sha256: Str,
+  options: Int,
+  symbols: Int,
+  artifacts: List[Artifact],
+}
+
+proc digest(path: Path) [fs, error] -> Result[Str, Error] { Ok(hash.sha256(path)?.hex()) }
+
+## What went into BOARD's kernel and what came out, as `receipt.json` beside the build.
+proc receipt(kernel: registry.Kernel, source: host.Kernel, out: Path) {
+  let boot = registry.boot_directory(kernel, out)
+  let config = fp"{out}/.config"
+  let record = Receipt(
+    board: kernel.board,
+    version: source.version,
+    commit: source.commit,
+    clang: if kernel.arch == .Arm { null } else { lock.android.clang },
+    patches: [
+      Patch(name: f"{directory}/{entry.name}", sha256: digest(entry.path)?)
+      for directory in ["common", kernel.source] if fp"{root}/patches/kernel/{directory}".exists()?
+      for entry in fs.children(fp"{root}/patches/kernel/{directory}")? |> sort-by .name
+    ],
+    fragments: [Patch(name:, sha256: digest(fp"{root}/kernel/{name}.config")?) for name in kernel.fragments],
+    config_sha256: digest(config)?,
+    options: [line for line in config.read_lines()? if line.starts_with("CONFIG_")].len(),
+    symbols: fp"{out}/System.map".read_lines()?.len(),
+    artifacts: [
+      Artifact(name: entry.name, bytes: entry.size, sha256: digest(entry.path)?)
+      for entry in fs.children(boot)? |> sort-by .name
+      if entry.name.starts_with("Image") or entry.name.starts_with("zImage")
+    ],
+  )
+  fp"{out}/receipt.json".write_atomic(json.encode(record)?)
+}
+
 cli main(board = "virt") {
   guard let kernel = registry.kernel(board) else {
     eprint f"unknown board {board}; one of {[entry.board for entry in registry.kernels()].join(", ")}"
@@ -58,6 +104,7 @@ cli main(board = "virt") {
     host.budgeted(host.admits(), "jf-kernel", "6G", "90m", host.container_argv(box, command)),
     fp"{cache}/logs/kernel-{board}.log",
   )
+  receipt(kernel, source, fp"{work}/out-{board}")
   let image = registry.boot_directory(kernel, fp"{work}/out-{board}") / kernel.image
   print f"{image} {hash.sha256(image)?.hex()}"
 }

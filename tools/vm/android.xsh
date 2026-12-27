@@ -4,8 +4,8 @@ const package = "dev.jfltespr.fixture"
 const activity = "dev.jfltespr.fixture/.ProbeActivity"
 const focused = "dumpsys window | grep mCurrentFocus="
 
-## A device reached through ADB as SERIAL. Results go to PLACE. PATIENCE multiplies every time limit, for guests that run emulated.
-export type Device = {adb: Path, serial: Str, place: Path, patience: Int}
+## A device reached through ADB as SERIAL. Results go to PLACE. PATIENCE multiplies every time limit, for guests that run emulated. SERVER is the address at which the guest reaches this side's loopback.
+export type Device = {adb: Path, serial: Str, place: Path, patience: Int, server: Str}
 
 type Report = {
   version: Int,
@@ -108,12 +108,12 @@ export proc check_launch(device: Device, stage: Str, version: Int, launches: Int
   fp"{device.place}/report-{version}.json".write(json.encode(seen)?)
 }
 
-pure fixture(version: Int) -> Str {
-  f"/work/out/apk/fixture-app-{version}/fixture-app-{version}.apk"
+proc fixture(version: Int) [env, error] -> Result[Str, Error] {
+  Ok(f"{e"JFLTESPR_CACHE"?}/out/apk/fixture-app-{version}/fixture-app-{version}.apk")
 }
 
 proc install(device: Device, stage: Str, version: Int) {
-  let text = host(device, ["install", "-r", fixture(version)])?
+  let text = host(device, ["install", "-r", fixture(version)?])?
   report(device, stage, "Success" in text, text)
 }
 
@@ -143,7 +143,7 @@ export proc check_system(device: Device, memory: Int) -> Result[Unit, Error] {
   let home = appears(device, f"input keyevent KEYCODE_HOME; {focused}", "QuickstepLauncher", 60)?
   report(device, "input", home, shell(device, focused))
   let online = appears(device, "dumpsys connectivity", "CONNECTED extra", 60)?
-  let reply = shell(device, "printf 'GET /token HTTP/1.0\r\n\r\n' | nc -w 20 10.0.2.2 8000")
+  let reply = shell(device, f"printf 'GET /token HTTP/1.0\r\n\r\n' | nc -w 20 {device.server} 8000")
   report(device, "network", online and "jfltespr-network" in reply, reply)
 }
 
@@ -154,7 +154,7 @@ export proc check_app_lifecycle(device: Device) -> Result[Unit, Error] {
   check_launch(device, "second launch", 1, 2)
   install(device, "update", 2)
   check_launch(device, "launch after update", 2, 3)
-  let refused = host(device, ["install", "-r", fixture(1)])?
+  let refused = host(device, ["install", "-r", fixture(1)?])?
   report(device, "downgrade refused", "INSTALL_FAILED_VERSION_DOWNGRADE" in refused, "version 1 over version 2")
   let removed = host(device, ["uninstall", package])?
   report(device, "uninstall", "Success" in removed, removed)

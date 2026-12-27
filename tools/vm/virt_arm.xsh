@@ -1,4 +1,4 @@
-##! Runs inside the VM image, which has no network: boots the packed Arm phone under QEMU emulation, runs the checks over adb, and repeats cold boots. Fails when any check failed.
+##! Runs in the phone's directory, inside the VM image or on a Mac: boots the packed Arm phone under QEMU, runs the checks over adb, and repeats cold boots. Fails when any check failed.
 
 use android
 use phone
@@ -8,10 +8,18 @@ let memory = args[1] as Int
 let cores = args[2] as Int
 let boots = args[3] as Int
 let seconds = args[4] as Int
-const place = p"/run/results"
-let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10)
-let guest = phone.Phone(arch:, memory:, cores:, device:, seconds:)
-let machine = f"{memory} MiB, {cores} vCPU, emulated {phone.processor(arch)}"
+const place = p"results"
+let root = process.script_path()?.resolve()?.parent().parent().parent()
+let accelerator = phone.accelerator(arch)?
+let device = android.Device(
+  adb: process.which("adb")?,
+  serial: "127.0.0.1:5555",
+  place:,
+  patience: phone.patience(accelerator),
+  server: phone.server(accelerator),
+)
+let guest = phone.Phone(arch:, accelerator:, memory:, cores:, device:, seconds:)
+let machine = f"{memory} MiB, {cores} vCPU, {accelerator} {phone.processor(arch, accelerator)}"
 
 ## The virtual display's picture, saved as NAME, and its number of colors. A blank display has one or two, and text has many.
 proc picture(name: Str) -> Result[Int, Error] {
@@ -19,14 +27,20 @@ proc picture(name: Str) -> Result[Int, Error] {
   run rm -f $target
   fp"{phone.monitor}.in".write(f"screendump {target}\n")
   time.sleep(5s)
-  (run.text sh -c "tail -c +17 \"$1\" | od -An -v -tx1 -w3 | sort -u | wc -l" colors $target).trim() as Int
+  let count = "import sys; pixels = open(sys.argv[1], 'rb').read()[16:]; print(len({pixels[at:at + 3] for at in range(0, len(pixels), 3)}))"
+  (run.text python3 -c $count $target).trim() as Int
 }
 
 ## Whether the virtual display follows Android. An Android screenshot cannot tell: it is taken before the composer hands the frame to the kernel.
 proc check_display() {
   let home = picture("display-home")?
   let _ = android.shell(device, "am start -W -a android.settings.SETTINGS")
-  let settings = picture("display-settings")?
+  var settings = picture("display-settings")?
+  # A fast phone may be photographed before the app has drawn.
+  for _ in range(0, 5) {
+    break when ! (run.status cmp -s fp"{place}/display-home.ppm" fp"{place}/display-settings.ppm").ok
+    settings = picture("display-settings")?
+  }
   let same = run.status cmp -s fp"{place}/display-home.ppm" fp"{place}/display-settings.ppm"
   android.report(device, "display", home >= 16 and settings >= 16 and ! same.ok, f"{home} colors at home, {settings} in Settings")
 }
@@ -35,10 +49,16 @@ proc check_display() {
 proc check_exclusions() {
   let packages = android.shell(device, "pm list packages | sort")
   fp"{place}/packages-found.txt".write(f"{packages}\n")
-  let difference = run.capture --text diff /srv/device/virt/packages.txt fp"{place}/packages-found.txt"
+  let listed = [
+    line
+    for directory in ["virt", f"virt_{arch}"] if fp"{root}/device/{directory}/packages.txt".exists()?
+    for line in fp"{root}/device/{directory}/packages.txt".read_lines()?
+  ] |> sort
+  fp"{place}/packages-listed.txt".write(f"{listed.join("\n")}\n")
+  let difference = run.capture --text diff fp"{place}/packages-listed.txt" fp"{place}/packages-found.txt"
   android.report(device, "packages", difference.status.ok, if difference.status.ok { f"{packages.lines().len()} as listed" } else { difference.stdout })
   let features = android.shell(device, "pm list features").lines()
-  let excluded = [line.split("\"")[1] for line in p"/srv/device/common/exclusions.xml".read_lines()? if "<unavailable-feature" in line]
+  let excluded = [line.split("\"")[1] for line in fp"{root}/device/common/exclusions.xml".read_lines()? if "<unavailable-feature" in line]
   let advertised = [name for name in excluded if f"feature:{name}" in features]
   android.report(device, "excluded features", advertised.is_empty() and excluded.len() > 0 and features.len() > 1, f"{advertised.len()} of {excluded.len()} advertised {advertised.join(" ")}")
   let processes = android.shell(device, "ps -A -o NAME").lines()
@@ -94,7 +114,7 @@ fp"{place}/checks.txt".write("")
 let begun = time.monotonic()?
 let first = phone.start(guest, 1, [])?
 defer first.cancel()
-phone.attach(guest, begun)
+phone.attach(guest, first, begun)
 if ! android.booted(device, "first boot", begun, seconds, machine)? {
   android.records(device)
   exit 1
@@ -114,7 +134,7 @@ for number in range(2, boots + 1) {
   let from = time.monotonic()?
   let running = phone.start(guest, number, [])?
   defer running.cancel()
-  phone.attach(guest, from)
+  phone.attach(guest, running, from)
   if android.booted(device, f"cold boot {number}", from, seconds, machine)? {
     android.check_launch(device, f"launch after boot {number}", 2, number)
   }

@@ -1,28 +1,53 @@
-##! An Arm virtual phone under QEMU emulation, started from `/run/image` inside the VM image.
+##! An Arm virtual phone under QEMU, started from `image` in the working directory.
 
 use android
 
 const consoles = 20
 ## QEMU's monitor. Pipes keep it out of the guest's reach, which a network port would not be. They are in the phone's own directory, because all containers share `/tmp`.
-export const monitor = p"/run/monitor"
+export const monitor = p"monitor"
 
-## ARCH is the processor, `arm` or `arm64`. The rest are the guest's memory in MiB, its vCPUs, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
-export type Phone = {arch: Str, memory: Int, cores: Int, device: android.Device, seconds: Int}
+## What executes the guest: Apple's hypervisor, or QEMU's own translation.
+export enum Accelerator: Str { Hvf = "hvf", Tcg = "tcg" }
+
+## The accelerator this host has for ARCH. No hypervisor here runs the 32-bit phone.
+export proc accelerator(arch: Str) [process, error] -> Result[Accelerator, Error] {
+  let machine = (run.text uname -sm).trim()
+  Ok(if arch == "arm64" and machine == "Darwin arm64" { .Hvf } else { .Tcg })
+}
+
+## How much longer than on hardware everything may take.
+export pure patience(accelerator: Accelerator) -> Int {
+  if accelerator == .Hvf { 1 } else { 10 }
+}
+
+## ARCH is the processor, `arm` or `arm64`, and ACCELERATOR executes it. The rest are the guest's memory in MiB, its vCPUs, how it is reached, and the seconds a boot may take before the device's patience multiplies them.
+export type Phone = {arch: Str, accelerator: Accelerator, memory: Int, cores: Int, device: android.Device, seconds: Int}
 
 ## The QEMU program for ARCH.
 export pure program(arch: Str) -> Str {
   if arch == "arm64" { "qemu-system-aarch64" } else { "qemu-system-arm" }
 }
 
-## The processor QEMU emulates for ARCH. The 64-bit one is the smaller core of whyred's SDM636.
-export pure processor(arch: Str) -> Str {
-  if arch == "arm64" { "cortex-a53" } else { "cortex-a15" }
+## The processor the guest sees: the host's own under a hypervisor, else the one QEMU emulates for ARCH. The 64-bit one is the smaller core of whyred's SDM636.
+export pure processor(arch: Str, accelerator: Accelerator) -> Str {
+  if accelerator == .Hvf { "host" } else if arch == "arm64" { "cortex-a53" } else { "cortex-a15" }
+}
+
+# On a Mac no container cuts the guest off, so QEMU does, and passes on only the test server that android.xsh starts.
+pure network(accelerator: Accelerator) -> Str {
+  let isolation = if accelerator == .Hvf { ",restrict=on,guestfwd=tcp:10.0.2.100:8000-cmd:nc 127.0.0.1 8000" } else { "" }
+  f"user,id=net,hostfwd=tcp:127.0.0.1:5555-:5555{isolation}"
+}
+
+## Where the guest finds the test server that listens on this side's loopback.
+export pure server(accelerator: Accelerator) -> Str {
+  if accelerator == .Hvf { "10.0.2.100" } else { "10.0.2.2" }
 }
 
 # Android's services open Cuttlefish's serial ports by number: 0 is the kernel's, 1 a shell, 2 the log. The rest lead nowhere.
 pure console(place: Path, number: Int, boot: Int) -> List[Str] {
   let backend = match number {
-    1 => f"socket,id=console1,path=/run/console.sock,server=on,wait=off,logfile={place}/shell-{boot}.log"
+    1 => f"socket,id=console1,path=console.sock,server=on,wait=off,logfile={place}/shell-{boot}.log"
     2 => f"file,id=console2,path={place}/logcat-{boot}.log"
     else => f"null,id=console{number}"
   }
@@ -31,7 +56,7 @@ pure console(place: Path, number: Int, boot: Int) -> List[Str] {
 
 ## Start the phone with the QEMU arguments EXTRA. Its logs carry the number BOOT.
 export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error] -> Result[ProcessHandle, Error] {
-  let {arch, memory, cores, device} = phone
+  let {arch, accelerator, memory, cores, device} = phone
   let place = device.place
   let qemu = process.which(program(arch))?
   run rm -f fp"{monitor}.in" fp"{monitor}.out"
@@ -45,9 +70,9 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
     "-machine",
     "virt-11.1,highmem=on",
     "-accel",
-    "tcg,thread=multi,tb-size=1024",
+    if accelerator == .Hvf { "hvf" } else { "tcg,thread=multi,tb-size=1024" },
     "-cpu",
-    processor(arch),
+    processor(arch, accelerator),
     "-smp",
     f"{cores}",
     "-m",
@@ -61,21 +86,21 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
     "-serial",
     f"file:{place}/kernel-{boot}.log",
     "-kernel",
-    "/run/image/kernel",
+    "image/kernel",
     "-initrd",
-    "/run/image/initrd.img",
+    "image/initrd.img",
     "-append",
     "console=ttyAMA0 bootconfig init=/init panic=-1 printk.devkmsg=on audit=1 loop.max_part=7 cma=0",
     "-drive",
-    "if=none,id=system,file=/run/image/system.img,format=raw,read-only=on",
+    "if=none,id=system,file=image/system.img,format=raw,read-only=on",
     "-device",
     "virtio-blk-pci-non-transitional,drive=system",
     "-drive",
-    "if=none,id=data,file=/run/image/data.img,format=raw,discard=unmap",
+    "if=none,id=data,file=image/data.img,format=raw,discard=unmap",
     "-device",
     "virtio-blk-pci-non-transitional,drive=data",
     "-netdev",
-    "user,id=net,hostfwd=tcp:127.0.0.1:5555-:5555",
+    network(accelerator),
     "-device",
     "virtio-net-pci-non-transitional,netdev=net",
     "-device",
@@ -96,14 +121,14 @@ export proc start(phone: Phone, boot: Int, extra: List[Str]) [fs, process, error
   spawn process.command_argv(qemu, arguments, stdout: log, stderr: fp"{log}.err")?
 }
 
-## Connect adb to the guest's network port, which answers late in boot and drops the connection at every power-off. BEGUN is when the guest was started.
-export proc attach(phone: Phone, begun: Int) -> Result[Unit, Error] {
+## Connect adb to the guest's network port, which answers late in boot and drops the connection at every power-off. BEGUN is when the guest, MACHINE, was started. Gives up when it stops running.
+export proc attach(phone: Phone, machine: ProcessHandle, begun: Int) -> Result[Unit, Error] {
   let {device, seconds} = phone
   let deadline = begun + seconds * device.patience * 1000000000
   while time.monotonic()? < deadline {
     let _ = android.host(device, ["disconnect", device.serial])?
     let _ = android.host(device, ["connect", device.serial])?
     return when android.shell(device, "echo attached") == "attached"
-    time.sleep(2s)
+    guard process.wait_timeout([machine], timeout: 2s)? == null else { fail f"the guest stopped; see {device.place}/kernel-*.log" }
   }
 }

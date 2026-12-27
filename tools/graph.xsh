@@ -1,8 +1,7 @@
 ##! Read-only questions about a built Android target: what an output needs, why it would rebuild, where time went, what failed.
 
 use host
-
-enum Target: Str { VirtualX86 = "virtual-x86_64", VirtualArm = "virtual-armv7" }
+use registry
 
 const USAGE = "usage: graph.xsh query TARGET OUTPUT | why TARGET GOAL | cost TARGET | artifact TARGET OUTPUT | failure TARGET"
 const LONGEST = 20
@@ -15,20 +14,13 @@ let root = host.repository()?
 let lock = host.lock(root)?
 let cache = host.cache()?
 
-pure product(target: Target) -> Str {
-  match target {
-    VirtualX86 => "sdk_phone64_x86_64"
-    VirtualArm => "jfltespr_virt_arm"
-  }
-}
-
 ## Run the tree's own Ninja over TARGET's graph. Loading the graph takes about a gigabyte.
-proc ninja(target: Target, arguments: List[Str]) -> Result[Str, Error] {
+proc ninja(target: registry.Target, arguments: List[Str]) -> Result[Str, Error] {
   let box = host.Container(
     rootfs: fp"{cache}/rootfs",
     binds: [
       host.Bind(source: cache, path: "/work", writable: true),
-      host.Bind(source: fp"{cache}/out/{target}", path: "/work/grapheneos/out", writable: true),
+      host.Bind(source: fp"{cache}/out/{target.output}", path: "/work/grapheneos/out", writable: true),
     ],
     environment: {PATH: "/usr/bin:/bin"},
     cwd: "/work/grapheneos",
@@ -37,18 +29,18 @@ proc ninja(target: Target, arguments: List[Str]) -> Result[Str, Error] {
   let command = [
     "prebuilts/build-tools/linux-x86/bin/ninja",
     "-f",
-    f"out/combined-{product(target)}.ninja",
+    f"out/combined-{target.product}.ninja",
     @arguments,
   ]
-  let log = fp"{cache}/logs/graph-{target}.log"
+  let log = fp"{cache}/logs/graph-{target.name}.log"
   host.logged(host.budgeted(host.admits(), "jf-graph", "3G", "10m", host.container_argv(box, command)), log)
   log.read_text()?
 }
 
 ## The latest run of every output in Ninja's log. The log appends, so a later line replaces an earlier one.
-proc actions(target: Target) -> Result[List[Action], Error] {
+proc actions(target: registry.Target) -> Result[List[Action], Error] {
   var latest: Map[Int] = {}
-  for line in fp"{cache}/out/{target}/.ninja_log".read_lines()? {
+  for line in fp"{cache}/out/{target.output}/.ninja_log".read_lines()? {
     continue when line.starts_with("#")
     let fields = line.split("\t")
     continue when fields.len() < 5
@@ -63,7 +55,7 @@ pure kind(output: Str) -> Str {
   if parts.len() < 2 { "(no extension)" } else { f".{parts[-1]}" }
 }
 
-proc cost(target: Target) {
+proc cost(target: registry.Target) {
   let all = actions(target)?
   var shares: Map[Share] = {}
   for action in all {
@@ -83,8 +75,8 @@ proc cost(target: Target) {
   }
 }
 
-proc failure(target: Target) {
-  let lines = fp"{cache}/logs/{target}.log".read_lines()?
+proc failure(target: registry.Target) {
+  let lines = fp"{cache}/logs/{target.name}.log".read_lines()?
   var from = -1
   for index in range(0, lines.len()) {
     from = index when lines[index].starts_with("FAILED:")
@@ -103,8 +95,8 @@ guard args.len() >= 2 else {
   exit 2
 }
 
-guard let target = args[1].require(Target) else {
-  eprint f"unknown target {args[1]}; one of virtual-x86_64, virtual-armv7"
+guard let target = registry.find(args[1]) else {
+  eprint f"unknown target {args[1]}; one of {registry.names()}"
   exit 2
 }
 
@@ -114,7 +106,7 @@ match [args[0], f"{args.len()}"] {
   ["cost", "2"] => cost(target)
   ["failure", "2"] => failure(target)
   ["artifact", "3"] => {
-    let file = fp"{cache}/out/{target}/{args[2]}"
+    let file = fp"{cache}/out/{target.output}/{args[2]}"
     print f"{file.read_bytes()?.sha256().hex()}  {file}"
   }
   else => {

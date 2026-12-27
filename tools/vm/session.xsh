@@ -6,25 +6,26 @@ use phone
 let arch = args[0]
 let memory = args[1] as Int
 let cores = args[2] as Int
-const place = p"/run/results"
+const place = p"results"
 # Google's packages, by the start of the directory their APK is in. Play services comes first because the store needs it.
 let packages = [{name: "com.google.android.gms", directory: "gms"}, {name: "com.android.vending", directory: "vending"}]
-let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10)
-let guest = phone.Phone(arch:, memory:, cores:, device:, seconds: 180)
+let device = android.Device(adb: process.which("adb")?, serial: "127.0.0.1:5555", place:, patience: 10, server: "10.0.2.2")
+let guest = phone.Phone(arch:, accelerator: .Tcg, memory:, cores:, device:, seconds: 180)
 
 place.mkdir()
 fp"{place}/checks.txt".write("")
-run rm -f /run/vnc.sock
+run rm -f vnc.sock
 let begun = time.monotonic()?
-let machine = phone.start(guest, 1, ["-vnc", "unix:/run/vnc.sock"])?
+let machine = phone.start(guest, 1, ["-vnc", "unix:vnc.sock"])?
 defer machine.cancel()
-phone.attach(guest, begun)
+phone.attach(guest, machine, begun)
 exit 1 unless android.booted(device, "boot", begun, 180, f"{memory} MiB, {cores} vCPU")?
 for {name, directory} in packages {
   let installed = android.shell(device, f"pm list packages {name}").lines()
   continue when f"package:{name}" in installed
-  let newest = (run.text sh -c "ls -d /play/\"$1\"-*/base.apk | sort -V | tail -n 1" newest $directory).trim()
-  let outcome = android.host(device, ["install", newest])?
+  let newest = (run.text sh -c "ls -d /play/\"$1\"-* | sort -V | tail -n 1" newest $directory).trim()
+  let parts = [entry.path.display() for entry in fs.children(fp"{newest}")? if entry.name.ends_with(".apk")]
+  let outcome = android.host(device, ["install-multiple", @parts])?
   android.report(device, f"install {name}", "Success" in outcome, outcome)
 }
 

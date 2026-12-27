@@ -85,12 +85,28 @@ let catalog = task_runner.Catalog(
       action: .Argv(tool("virt_arm", [])),
     ),
     task_runner.Step(
+      name: "boot-virtual-arm64",
+      needs: ["build-virtual-arm64", "apk-fixture-2"],
+      resources: ["arm64-guest"],
+      effects: [.Write, .Delete],
+      action: .Argv(tool("virt_arm", ["--target=virtual-arm64"])),
+    ),
+    task_runner.Step(
       name: "probe-virtual-armv7",
       needs: ["kernel-virtual-armv7"],
       resources: ["armv7-guest"],
       effects: [.Write],
       action: .Argv(tool("armv7", [])),
     ),
+    @[
+      task_runner.Step(
+        name: f"{task}-virtual-arm64",
+        needs: ["kernel-virtual-arm64"],
+        resources: ["arm64-guest"],
+        effects: [.Write],
+        action: .Argv(tool("armv7", ["--board=virt-arm64", f"--probe={probe}"])),
+      ) for {task, probe} in [{task: "probe", probe: "kernel"}, {task: "report", probe: "report"}]
+    ],
     task_runner.Step(
       name: "build-armv7-userspace",
       needs: ["native-tools", "kernel-virtual-armv7"],
@@ -139,7 +155,12 @@ let catalog = task_runner.Catalog(
     task_runner.Task(name: "boot-virtual-armv7", summary: "Boot that product at 2 GiB under QEMU emulation with the same checks as the x86-64 one", targets: ["boot-virtual-armv7"]),
     task_runner.Task(name: "kernel-jfltespr", summary: "Build the phone's kernel and device tree", targets: ["kernel-jfltespr"]),
     task_runner.Task(name: "build-jfltespr", summary: "Build the images for the phone itself, which fails when one exceeds its partition", targets: ["build-jfltespr"]),
+    task_runner.Task(name: "kernel-virtual-arm64", summary: "Build the 64-bit ARM virtual phone's kernel from the SDM660 community's source", targets: ["kernel-virtual-arm64"]),
+    task_runner.Task(name: "build-virtual-arm64", summary: "Build the 64-bit ARM Android product", targets: ["build-virtual-arm64"]),
+    task_runner.Task(name: "boot-virtual-arm64", summary: "Boot that product at 2 GiB under QEMU emulation with the same checks as the ARMv7 one", targets: ["boot-virtual-arm64"]),
     task_runner.Task(name: "probe-virtual-armv7", summary: "Boot the ARMv7 kernel under QEMU and run the kernel and binder probes", targets: ["probe-virtual-armv7"]),
+    task_runner.Task(name: "probe-virtual-arm64", summary: "Boot the ARM64 kernel under QEMU and run the kernel and binder probes", targets: ["probe-virtual-arm64"]),
+    task_runner.Task(name: "report-virtual-arm64", summary: "Run the phones' diagnostic boot program on that kernel", targets: ["report-virtual-arm64"]),
     task_runner.Task(name: "bpf-virtual-armv7", summary: "Load Android's network BPF programs on the ARMv7 kernel", targets: ["bpf-virtual-armv7"]),
     task_runner.Task(name: "userspace-virtual-armv7", summary: "Build Android's ARMv7 linker, C library and shell and run them on the ARMv7 kernel", targets: ["userspace-virtual-armv7"]),
     task_runner.Task(name: "apk", summary: "Build both signed versions of the fixture app without Soong or Gradle", targets: ["apk-fixture-2"]),

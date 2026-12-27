@@ -27,9 +27,11 @@ done > "$dest/system.partitions"
 python3 "$tree/device/generic/goldfish/build/tools/mk_combined_img.py" -i "$dest/system.partitions" -o "$dest/system.img"
 fallocate --dig-holes "$dest/system.img"
 
-truncate -s 6G "$dest/data.img"
+# Android writes to data.img; a Mac that boots a copy of this directory starts from the empty one.
+truncate -s 6G "$dest/empty-data.img"
 "$SGDISK" --clear --new=1:0:+1M --change-name=1:misc --new=2:0:+64M --change-name=2:metadata \
-    --new=3:0:0 --change-name=3:userdata "$dest/data.img" > "$dest/data.partitions"
+    --new=3:0:0 --change-name=3:userdata "$dest/empty-data.img" > "$dest/data.partitions"
+cp --sparse=always "$dest/empty-data.img" "$dest/data.img"
 
 digest=$("$tools/avbtool" calculate_vbmeta_digest --image "$product/vbmeta.img")
 size=0

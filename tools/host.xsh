@@ -14,17 +14,20 @@ type Android = {
   build_datetime: Str,
 }
 
-type Kernel = {version: Str, url: Str, commit: Str, build_timestamp: Str}
+## One pinned kernel source.
+export type Kernel = {version: Str, url: Str, commit: Str, build_timestamp: Str}
 
 type Archive = {url: Str, sha256: Str}
 
 ## One pinned container image: its Dockerfile and local tag.
 export type Image = {dockerfile: Str, tag: Str}
 
+type Apps = {url: Str, key: Str}
+
 type Images = {builder: Image, vm: Image}
 
 ## The pins in `sources.lock.json`.
-export type Lock = {schema: Int, android: Android, kernels: Map[Kernel], graalvm: Archive, images: Images, donors: Map[Donor]}
+export type Lock = {schema: Int, android: Android, kernels: Map[Kernel], graalvm: Archive, platform_tools_mac: Archive, apps: Apps, images: Images, donors: Map[Donor]}
 
 ## The repository checkout that holds the running script, which sits directly under `tools/`.
 export proc repository() [fs, process, error] -> Result[Path, Error] {

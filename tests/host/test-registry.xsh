@@ -18,11 +18,19 @@ test every_target_names_real_sources { |ctx|
   }
 }
 
-test targets_do_not_share_names_products_or_outputs {
+test targets_do_not_share_names_products_or_images {
   assert distinct([target.name for target in registry.all()])
   assert distinct([target.product for target in registry.all()])
   assert distinct([target.device for target in registry.all()])
   assert distinct([kernel.board for kernel in registry.kernels()])
+}
+
+test only_targets_of_one_processor_share_an_output_directory {
+  for target in registry.all() {
+    for other in registry.all() {
+      if target.output == other.output { assert target.arch == other.arch and target.patches == other.patches }
+    }
+  }
 }
 
 test unknown_names_are_refused {

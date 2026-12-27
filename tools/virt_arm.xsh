@@ -1,4 +1,4 @@
-##! Packs a built Arm virtual phone and boots it headless under QEMU emulation, with its checks and adb inside a container that has no network. With `--play` it instead runs a phone for a person: on the internet, with Google Play installed.
+##! Packs a built Arm virtual phone and boots it headless under QEMU, with its checks and adb inside a container that has no network. With `--play` it instead runs a phone for a person: on the internet, with Google Play installed.
 
 use host
 use registry
@@ -23,7 +23,7 @@ proc pack(target: registry.Target, kernel: registry.Kernel, place: Path) {
     "/bin/sh",
     "/srv/tools/vm/assemble_virt_arm.sh",
     "/work/grapheneos",
-    f"/work/out/{target.name}",
+    f"/work/out/{target.output}",
     target.device,
     f"/work/kernel/out-{kernel.board}",
     f"{registry.boot_directory(kernel, fp"/work/kernel/out-{kernel.board}")}/{kernel.image}",
@@ -49,6 +49,7 @@ proc guest_box(place: Path, network: Bool, binds: List[host.Bind]) -> Result[hos
     environment: {
       PATH: "/usr/sbin:/usr/bin:/sbin:/bin",
       HOME: "/run/home",
+      JFLTESPR_CACHE: "/work",
       XSH_MODULE_PATH: "/mnt",
       # The guest reaches every TCP port of the container's loopback through QEMU, and adb's server obeys anyone who connects.
       ADB_SERVER_SOCKET: "localfilesystem:/run/adb",
@@ -105,6 +106,27 @@ proc serve(target: registry.Target, kernel: registry.Kernel, memory: Int, cores:
   host.logged(host.budgeted(host.admits(), "jf-play", f"{memory + 2048}M", "60m", argv), log)
 }
 
+## Runs the checks on this Mac, under its hypervisor, with an image packed on the Linux build host.
+proc on_mac(target: registry.Target, place: Path, numbers: List[Int]) {
+  guard fp"{place}/image/bootconfig".exists()? and fp"{cache}/out/apk".exists()? else {
+    fail f"a Mac cannot pack the phone; copy {place.name()}/image and out/apk from the build host's cache to {cache}"
+  }
+  let archive = host.lock(root)?.platform_tools_mac
+  let tools = fp"{cache}/platform-tools-{archive.sha256[..12]}"
+  host.unpacked(archive.url, archive.sha256, tools)
+  run cp -c fp"{place}/image/empty-data.img" fp"{place}/image/data.img"
+  let environment: Map[Str] = {
+    PATH: f"{tools}:{e"PATH"?}",
+    JFLTESPR_CACHE: cache.display(),
+    ADB_SERVER_SOCKET: f"localfilesystem:{place}/adb",
+  }
+  let settings = [f"{key}={value}" for {key, value} in environment]
+  let checks = ["sh", f"{root}/bootstrap/buildlib-tasks", f"{root}/tools/vm/virt_arm.xsh", f"{target.arch}", @[f"{number}" for number in numbers]]
+  let log = fp"{cache}/logs/{target.name}-boot.log"
+  host.logged(["env", "-C", place.display(), @settings, @checks], log)
+  print log.read_text()?.trim()
+}
+
 ## TARGET is `virtual-armv7` or `virtual-arm64`. Boots with MEMORY MiB and CORES vCPUs, `boots` times in all, the first from an empty data partition. With `--play` it boots once and keeps that phone's data for the next session unless `--fresh` is given.
 cli main(target = "virtual-armv7", memory = 2048, cores = 4, boots = 2, seconds = 180, play = false, fresh = false) {
   guard let phone = registry.find(target) else { fail f"unknown target {target}; one of {registry.names()}" }
@@ -117,9 +139,15 @@ cli main(target = "virtual-armv7", memory = 2048, cores = 4, boots = 2, seconds 
     return
   }
 
+  let numbers = [memory, cores, boots, seconds]
+  if (run.text uname -s).trim() == "Darwin" {
+    on_mac(phone, place, numbers)
+    return
+  }
+
   fp"{place}/home".mkdir()
   pack(phone, kernel, place)
-  let command = inner("virt_arm", phone.arch, [memory, cores, boots, seconds])?
+  let command = inner("virt_arm", phone.arch, numbers)?
   let log = fp"{cache}/logs/{target}-boot.log"
   let argv = host.container_argv(guest_box(place, false, [])?, command)
   host.logged(host.budgeted(host.admits(), "jf-virt-arm", f"{memory + 2048}M", "60m", argv), log)

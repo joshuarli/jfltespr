@@ -141,7 +141,7 @@ proc product_binds(target: registry.Target) -> Result[List[host.Bind], Error] {
 ## Build MODULES. Soong analyzes the product's packages, MODULES and what those need.
 ## `droid` stands for the product's packages. Without it Soong leaves every package that nothing else names out of the images, and reports no error.
 proc soong(target: registry.Target, modules: List[Str]) {
-  let out = fp"{cache}/out/{target.name}"
+  let out = fp"{cache}/out/{target.output}"
   out.mkdir()
   fp"{tree}/out".mkdir()
   let devices = product_binds(target)?
@@ -173,7 +173,7 @@ proc soong(target: registry.Target, modules: List[Str]) {
 
 ## Fails unless the phone's boot image has a ramdisk and the header its bootloader needs. Soong builds an image without them and reports success.
 proc check_boot_image(target: registry.Target, rules: layout.Layout) {
-  let out = host.Bind(source: fp"{cache}/out/{target.name}", path: "/work/grapheneos/out", writable: false)
+  let out = host.Bind(source: fp"{cache}/out/{target.output}", path: "/work/grapheneos/out", writable: false)
   let argv = host.container_argv(
     container(false, {}, [out])?,
     [
@@ -199,8 +199,8 @@ proc pack_panels(target: registry.Target, panels: List[Str]) {
   let command = [
     "/bin/sh",
     "/repo/tools/phone/panels.sh",
-    f"/work/out/{target.name}/target/product/{target.device}/boot.img",
-    f"/work/out/{target.name}/host/linux-x86/bin",
+    f"/work/out/{target.output}/target/product/{target.device}/boot.img",
+    f"/work/out/{target.output}/host/linux-x86/bin",
     f"{registry.boot_directory(kernel, fp"/work/kernel/out-{kernel.board}")}",
     f"/work/phone/{target.name}",
     @panels,
