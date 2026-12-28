@@ -92,6 +92,8 @@ cli main(board = "virt") {
     KBUILD_BUILD_VERSION: "1",
     KBUILD_BUILD_USER: "jfltespr",
     KBUILD_BUILD_HOST: "builder",
+    # The generator of the Adreno register headers prints a set in the order Python hashes it.
+    PYTHONHASHSEED: "0",
     KERNEL_BASE: kernel.base,
     KERNEL_BUILTIN: if kernel.builtin { "1" } else { "" },
     KERNEL_FRAGMENTS: kernel.fragments.join(" "),

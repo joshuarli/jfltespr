@@ -30,7 +30,8 @@ for fragment in $KERNEL_FRAGMENTS; do cat "$repository/kernel/$fragment.config";
 ./scripts/kconfig/merge_config.sh -m -O "$KBUILD_OUTPUT" "$KBUILD_OUTPUT/.config" "$requested" > /dev/null
 make -s olddefconfig
 sh "$repository/tools/kernel/check_config.sh" "$requested" "$KBUILD_OUTPUT/.config"
-make -s -j20 "$@"
+# pahole 1.25 writes the kernel's type information in a different order each time when it runs in parallel. Only its rule reads JOBS.
+make -s -j20 JOBS=1 "$@"
 
 boot=$KBUILD_OUTPUT/arch/$ARCH/boot
 case $board in
