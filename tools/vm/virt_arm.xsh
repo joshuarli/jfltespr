@@ -135,6 +135,8 @@ proc check_setup() {
   }
   let finished = android.shell(device, state).lines()
   android.report(device, "first-boot setup", finished == ["1", "1"], f"tapped {taps.join(", ")}")
+  # A slow guest locks before the home screen can be read, and again between two checks.
+  let _ = android.shell(device, "svc power stayon true; locksettings set-disabled true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
   let home = android.appears(device, "uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1; cat /data/local/tmp/screen.xml", "text=\"Settings\"", 60)?
   let icons = [node.split("text=\"")[1].split("\"")[0] for node in labels()?]
   android.report(device, "home screen", home and "Files" in icons, icons.join(", "))
@@ -154,8 +156,6 @@ if ! android.booted(device, "first boot", begun, seconds, machine)? {
 }
 
 check_setup()
-# A slow guest would lock between two checks.
-let _ = android.shell(device, "svc power stayon true; locksettings set-disabled true")
 android.check_system(device, memory, ! real)
 check_display()
 check_exclusions()
