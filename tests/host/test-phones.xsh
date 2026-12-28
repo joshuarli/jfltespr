@@ -12,6 +12,12 @@ test another_phone_is_refused {
   }
 }
 
+test a_phone_is_known_by_its_device_or_its_model_name {
+  assert identity.expect("SPH-L720", identity.calls_itself("jfltespr\r\nSPH-L720\r\n", "SPH-L720")) is Ok(_)
+  assert identity.expect("whyred", identity.calls_itself("whyred\nRedmi Note 5 Pro\n", "whyred")) is Ok(_)
+  assert identity.expect("SPH-L720", identity.calls_itself("jfltetmo\nSPH-L720T\n", "SPH-L720")) is Err(_)
+}
+
 test the_bootloader_answer_is_read_by_name {
   let text = "product: whyred\nFinished. Total time: 0.001s\n"
   assert identity.answer(text, "product") == "whyred"

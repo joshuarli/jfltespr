@@ -9,6 +9,12 @@ export pure expect(expected: Str, found: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
+## The name to check against EXPECTED, from the lines in which a phone gives its device and model names. Samsung sells the SPH-L720 under its model name, Xiaomi whyred under a market name.
+export pure calls_itself(names: Str, expected: Str) -> Str {
+  let lines = [line.trim() for line in names.lines()]
+  if expected in lines { expected } else { lines.join(" ") }
+}
+
 ## The value that `fastboot getvar` printed for NAME, or an empty string.
 export pure answer(text: Str, name: Str) -> Str {
   let lines = [line for line in text.lines() if line.starts_with(f"{name}: ")]

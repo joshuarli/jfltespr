@@ -14,10 +14,10 @@ const BOOTLOADER = ["product", "variant", "unlocked", "secure", "version-bootloa
 let system: Map[Str] = {
   build: "getprop ro.build.fingerprint; getprop ro.boot.hwversion; getprop ro.boot.hwc; getprop ro.boot.verifiedbootstate; getprop ro.boot.flash.locked",
   bootloader: "getprop ro.bootloader; getprop ro.boot.bootloader; getprop gsm.version.baseband",
-  partitions: "ls -l /dev/block/bootdevice/by-name; cat /proc/partitions",
+  partitions: "ls -l /dev/block/bootdevice/by-name; ls -l /dev/block/platform/*/by-name; cat /proc/partitions",
   command_line: "cat /proc/cmdline",
   panel: "cat /sys/class/graphics/fb0/msm_fb_panel_info; getprop | grep -i panel",
-  firmware: "ls -l /vendor/firmware/modem/image /vendor/firmware",
+  firmware: "ls -l /vendor/firmware/modem/image; ls -l /vendor/firmware; ls -l /system/etc/firmware; ls -l /system/etc/wifi",
   memory: "cat /proc/meminfo",
 }
 
@@ -37,8 +37,8 @@ cli main(name: Str, mode = "system", serial = "") {
       }
     }
     "system" => {
-      let device = run.text --timeout=SECONDS adb @choice shell getprop ro.product.device
-      identity.expect(model, device.trim())?
+      let names = run.text --timeout=SECONDS adb @choice shell "getprop ro.product.device; getprop ro.product.model"
+      identity.expect(model, identity.calls_itself(names, model))?
       for {key: topic, value: command} in system {
         let reply = run.capture --text --timeout=SECONDS adb @choice shell $command
         fp"{place}/{topic}.txt".write(identity.scrub(reply.stdout))
