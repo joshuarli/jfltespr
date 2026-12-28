@@ -1,0 +1,8 @@
+[build.version.extensions.ad_services]: [24]
+[build.version.extensions.b]: [24]
+[build.version.extensions.c]: [24]
+[build.version.extensions.r]: [24]
+[build.version.extensions.s]: [24]
+[build.version.extensions.t]: [24]
+[build.version.extensions.u]: [24]
+[build.version.extensions.v]: [24]

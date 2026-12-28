@@ -85,6 +85,14 @@ proc check_exclusions() {
   )
 }
 
+## Whether Android found the same SDK extensions as before. It works them out from the modules it finds, and apps read them to decide what they may call.
+proc check_extensions() {
+  let found = android.shell(device, "getprop | grep -F '[build.version.extensions.' | sort").lines()
+  let listed = fp"{root}/device/common/extensions.txt".read_lines()?
+  let changed = [f"+{line}" for line in found if line not in listed] + [f"-{line}" for line in listed if line not in found]
+  android.report(device, "sdk extensions", changed.is_empty() and found.len() > 0, if changed.is_empty() { f"{found.len()} as listed" } else { changed.join(" ") })
+}
+
 ## Whether the kernel holds GrapheneOS's restrictions for a system app. Android starts without them and only hides their switches.
 proc check_restrictions() {
   # Every bit of `SELinuxFlags.ALL_RESTRICTIONS`, and the same without executable memory, which drawing in software needs.
@@ -151,6 +159,7 @@ let _ = android.shell(device, "svc power stayon true; locksettings set-disabled 
 android.check_system(device, memory, ! real)
 check_display()
 check_exclusions()
+check_extensions()
 check_restrictions()
 android.check_app_lifecycle(device)
 android.records(device)
