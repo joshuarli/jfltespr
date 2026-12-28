@@ -121,6 +121,29 @@ Sizes from the donor `BoardConfigCommon.mk`; the phone itself has not been read.
 
 There is no `vbmeta` partition or verified-boot support in the donor layout.
 
+## Never do
+
+- **Do not write an older bootloader or any modem firmware.** Samsung's bootloaders refuse older versions of themselves, and a mismatch can stop the phone from starting. Compare with `ro.bootloader` in the inventory.
+- **Do not write** `aboot`, `sbl1`, `sbl2`, `sbl3`, `tz`, `rpm`, `modem`, `modemst1`, `modemst2`, `efs`, `fsg`, `persist` or the partition table. No step here needs it, and `efs` and `modemst` hold data that no download can restore.
+- **Do not use images of another Galaxy S4.** The SPH-L720T is another phone too, although its name differs by one letter.
+
+## First steps with a phone
+
+Each step ends with a decision. Steps 1 to 3 write nothing to the phone. The owner approves every later one separately. Samsung's bootloader has no counterpart of `fastboot boot`: whatever it starts must first be written, to `recovery` or to `boot`. Writing any unofficial image may set Samsung's warranty flag for good.
+
+Download Mode: with the phone off, hold Home, Volume Down and Power, then confirm with Volume Up. Recovery: hold Home, Volume Up and Power, and let go of Power when the phone vibrates. The [LineageOS guide for this phone](https://lineageos.github.io/lineage_wiki/devices/jfltespr/install/) writes partitions from Download Mode with `samloader`, and so do the steps here.
+
+1. **Inventory, running its present Android.** `sh bootstrap/buildlib-tasks tools/inventory.xsh jfltespr` stores what the phone says about itself in `inventory/jfltespr` in the cache, without serial numbers. It refuses any phone that does not call itself `SPH-L720`. Then read the partition table in Download Mode with `samloader print-pit`. Stop when `boot`, `recovery`, `system` or `cache` is smaller than in the table above, or `fota` is missing.
+2. **Recovery ready.** The owner obtains Samsung's complete firmware for the SPH-L720, with the bootloader version of step 1 or a later one, and a recovery image known to start on this model, and keeps both with their checksums. Copies of the phone's own `efs`, `modemst1`, `modemst2` and `persist`, read through such a recovery, are private and stay with the owner. Stop without the firmware.
+3. **Images ready.** Run `make check-jfltespr` on the images that will be written, and copy `super.img` and the whole of `phone/jfltespr` out of the cache: the next build replaces them. `phone/jfltespr/symbols` has the symbols of exactly these images (`docs/tooling/host.md`). Stop when the `symbols` check fails.
+4. **Diagnostic start.** The owner approves: `samloader flash --partition RECOVERY report.img --no-reboot`, from `phone/jfltespr`. Take the battery out, then start recovery with the keys. Android in `boot` and `system` stays as it was. This kernel has no text screen, so the screen may stay on Samsung's logo: the sign of life is a USB serial port on the computer after about ten seconds. Sending it a line prints the kernel's report. The program opens no storage. Take the battery out to leave. Stop when no serial port appears: the kernel did not start, and nothing further can work.
+5. **Recovery back.** Write the recovery image of step 2 to `RECOVERY`, start it once, and leave it there.
+6. **Android, first start.** The owner approves: format `cache` and `userdata` in that recovery, then in Download Mode write `super.img` to `SYSTEM` and `boot.img` to `BOOT`. This replaces the phone's Android. The first start may take many minutes.
+
+**Going back.** Download Mode does not depend on anything written here. Write the `boot`, `recovery`, `system`, `cache` and `userdata` images of the firmware from step 2, not the rest of it. When a start fails before Android has a log, write `report.img` to `RECOVERY` and start it without taking the battery out: the kernel keeps its last messages in memory at `0x88d00000`, and the report shows them as `console-ramoops` unless the bootloader cleared them.
+
+**Wi-Fi firmware.** The images hold none, so the first start has no Wi-Fi. `brcmfmac` asks for two files in `/vendor/firmware/brcm`: `brcmfmac4335-sdio.bin`, which linux-firmware may redistribute, and the board settings `brcmfmac4335-sdio.txt`, which exist only in the phone's own firmware, probably as an `nvram` file in `/system/etc/wifi`. The first start's kernel log gives the exact names. Then a `device/jfltespr/firmware.json` as for the [Redmi Note 5 Pro](whyred.md) and a rebuild add them; the settings stay out of git.
+
 ## Security differences on 32-bit
 
 - Bionic uses Scudo. GrapheneOS builds `hardened_malloc` for 64-bit only and already selects Scudo for 32-bit, so no patch is needed, but the allocator hardening is lost.

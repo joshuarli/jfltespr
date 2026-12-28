@@ -67,7 +67,7 @@ Each step ends with a decision. Steps 1 to 4 write nothing to the phone. The own
 5. **Android, first start.** The owner approves: `fastboot flash system`, `fastboot flash vendor`, and erasing `cache` and `userdata`. Then `fastboot boot boot-PANEL.img`, so that the phone's own `boot` partition stays as it was.
 6. **Permanent start.** Only after step 5 has worked: `fastboot flash boot boot-PANEL.img`.
 
-**Going back.** Write the `boot`, `system`, `vendor`, `cache` and `userdata` images of the package from step 3 with `fastboot flash`. Do not run its `flash_all_lock` script, which locks the bootloader. When a start fails before Android has a log, start the diagnostic image again: the kernel keeps the last messages in memory at `0xa0000000` across a restart, unless the bootloader clears it.
+**Going back.** Write the `boot`, `system`, `vendor`, `cache` and `userdata` images of the package from step 3 with `fastboot flash`. Do not run its `flash_all_lock` script, which locks the bootloader. When a start fails before Android has a log, start the diagnostic image again: the kernel keeps its last messages in memory at `0xa0000000` across a restart, and the report shows them as `console-ramoops` unless the bootloader cleared them.
 
 ## What the rehearsal showed
 
