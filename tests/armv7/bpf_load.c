@@ -79,23 +79,26 @@ static const char *name_of(const char *pin, unsigned index) {
 
 static int missing;
 
-// Reports each program that has versions for other kernels or releases but none for this one.
+// Reports each program that has versions for other kernels or releases but none for this one. A program whose last
+// version ends before this kernel is one Android retired, and does not count.
 static int uncovered(const struct bpf_prog_def *progs, size_t count, const char *label) {
     int absent = 0;
     for (size_t i = 0; i < count; i++) {
         const char *name = name_of(progs[i].pin_location, progs[i].name_idx);
         bool covered = false;
         bool first = true;
+        bool retired = true;
         for (size_t j = 0; j < count; j++) {
             if (strcmp(name, name_of(progs[j].pin_location, progs[j].name_idx))) continue;
             if (j < i) first = false;
+            if (progs[j].max_kver > kernel_version) retired = false;
             if (at_this_api(progs[j].min_api_level_full, progs[j].max_api_level_full) &&
                 in_range(progs[j].min_kver, progs[j].max_kver))
                 covered = true;
         }
         if (first && !covered) {
-            printf("probe %s/%s NO VERSION FOR THIS KERNEL\n", label, name);
-            absent++;
+            printf("probe %s/%s %s\n", label, name, retired ? "RETIRED BEFORE THIS KERNEL" : "NO VERSION FOR THIS KERNEL");
+            absent += !retired;
         }
     }
     return absent;

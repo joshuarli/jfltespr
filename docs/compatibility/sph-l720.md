@@ -59,16 +59,16 @@ GrapheneOS also expects its own SELinux kernel flags (`SELinuxFlags.kernelSuppor
 
 The loader also rejects any program that the kernel could not compile to machine code. The 32-bit Arm JIT, in Linux 6.18, 7.2 and 7.3 alike, has no support for atomic operations or function references, and Android's traffic accounting, tethering and IPv4-over-IPv6 programs use them.
 
-`make bpf-virtual-armv7` compiles Android's programs with the locked compiler and loads each one on the virtual phone's kernel. Linux 6.18, 7.2 and 7.3 gave the same counts:
+`make bpf-virtual-armv7` compiles Android's programs with the locked compiler and loads each one on the virtual phone's kernel. On Linux 7.3:
 
 | Objects | Programs | JIT only | JIT with interpreter |
 | --- | --- | --- | --- |
-| Standard (`netd.o`, `offload.o`, `clatd.o`, `dscpPolicy.o`) | 36 | 20 load | 36 load, 16 of them interpreted |
-| Newer `@funcs` variants, chosen on 6.6.118 and later | 36 | 17 load | 34 load, 17 of them interpreted |
+| Standard (`netd.o`, `offload.o`, `clatd.o`, `dscpPolicy.o`) | 32 | 16 load | 32 load, 16 of them interpreted |
+| Newer `@funcs` variants, chosen on 6.6.118 and later | 32 | 13 load | 31 load, 18 of them interpreted |
 
-The two `@funcs` programs that still fail use callbacks, which Linux allows only in compiled programs. The standard objects work, but upstream leaves the traffic accounting programs for Linux 6.12 and later out of them, because it expects such kernels to take the `@funcs` variants. Without those programs `netd` aborts and the phone reboots.
+Linux 6.18 and 7.2 have four more programs in each row, all compiled. These handle a TCP congestion signal, and Android leaves them out from 7.3 on. The `@funcs` program that still fails uses callbacks, which Linux allows only in compiled programs. The standard objects work, but upstream leaves the traffic accounting programs for Linux 6.12 and later out of them, because it expects such kernels to take the `@funcs` variants. Without those programs `netd` aborts and the phone reboots.
 
-`patches/armv7/0001-netbpfload-armv7.patch` lifts the 32-bit checks, picks the standard objects, builds the missing programs into them and accepts interpreted programs, on ARMv7 only. With it and a kernel that keeps its BPF interpreter, `netd` starts. The probe fails when a program has no version for the running kernel.
+`patches/armv7/0001-netbpfload-armv7.patch` lifts the 32-bit checks, picks the standard objects, builds the missing programs into them and accepts interpreted programs, on ARMv7 only. With it and a kernel that keeps its BPF interpreter, `netd` starts. The probe fails when a program has no version for the running kernel, unless Android ended that program with an older one. It compiles the sources as the last build left them, so run it after a build of an ARMv7 product.
 
 Interpreted accounting costs CPU time on every packet; how much has not been measured. Keeping the interpreter also departs from Android's base configuration, which requires `BPF_JIT_ALWAYS_ON` as a hardening measure. Adding atomics to the kernel's Arm JIT would remove most of both costs.
 
