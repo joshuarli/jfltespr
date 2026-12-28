@@ -37,13 +37,15 @@ After a build, `tools/graph.xsh` reads its Ninja graph and log: `query` finds ou
 
 Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CACHE`. Every tool writes its log to `logs/` there and prints the end of it when a command fails.
 
-The Android sources took 155 GB and now take 116 GB. `manifests/local.xml` leaves out prebuilt projects that no target here uses. The versions of Clang and Rust in `prebuilts` that this Android does not compile with were deleted by hand; a sync does not delete them, and may bring them back. Build outputs go to `out/virtual-x86_64`, `out/armv7` and `out/arm64`, one directory for all products of an architecture, so that they share compiled files. Both ARMv7 products together take 65 GB, of which `soong/` holds 53 GB of intermediate files. They take that little because three settings leave out what nobody here reads:
+The Android sources took 155 GB and now take 116 GB. `manifests/local.xml` leaves out prebuilt projects that no target here uses. The versions of Clang and Rust in `prebuilts` that this Android does not compile with were deleted by hand; a sync does not delete them, and may bring them back. Build outputs go to `out/virtual-x86_64`, `out/armv7` and `out/arm64`, one directory for all products of an architecture, so that they share compiled files. Both ARMv7 products together take 65 GB, of which `soong/` holds 53 GB of intermediate files. They take that little because the builds leave out what nobody here reads:
 
-- C and C++ are compiled without debug information, except the C library, whose unwind tables need line tables on 32-bit ARM (`patches/build/0007`).
-- Rust is compiled without it too (`patches/build/0006`).
+- C and C++ are compiled without debug information, except the C library, whose unwind tables need line tables on 32-bit ARM (`patches/lean/0002`).
+- Rust is compiled without it too (`patches/lean/0001`).
 - The dependency files that Ninja has already read into its log are deleted after each build.
 
 Without them the first ARMv7 product and a fifth of the second took 76 GB. Once an architecture's images are built and checked, its `soong/` directory can be deleted. The images in `target/product` and the tools in `host` are all that the checks and boots need. The next build then compiles everything again.
+
+To trace a crash to its source line, build with `sh bootstrap/buildlib-tasks tools/aosp.xsh build --symbols TARGET`. It keeps the debug information, by leaving out `patches/lean` and Soong's setting, and puts everything in a directory of its own, such as `out/arm64-symbols`. The unstripped libraries are in `target/product/DEVICE/symbols` there, and the phone's boot images in `phone/TARGET-symbols`. Expect it to need more space than a normal build. Use its symbols with its own images: nothing here has shown that the addresses match a normal build's.
 
 ## Isolation and memory
 
@@ -130,7 +132,7 @@ The screen is on a VNC socket, and the command prints how to reach it over SSH. 
 
 ## Patches
 
-`patches/build` changes build tools and applies to every target. `patches/mainline` is for every target with a mainline kernel, `patches/product` holds what the minimal product needs on any processor, and `patches/armv7` applies only to 32-bit ARM, so the emulator product stays unmodified GrapheneOS. The registry names the directories of each target, and `tools/aosp.xsh` leaves exactly those applied before each build. `patches/kernel/common` applies to every locked kernel, and the directories beside it to one. The kernel build skips a patch that is already applied, so after editing one, delete the kernel checkout.
+`patches/build` changes build tools and applies to every target. `patches/lean` leaves out debug information and applies to every build without `--symbols`. `patches/mainline` is for every target with a mainline kernel, `patches/product` holds what the minimal product needs on any processor, and `patches/armv7` applies only to 32-bit ARM, so the emulator product stays unmodified GrapheneOS. The registry names the directories of each target, and `tools/aosp.xsh` leaves exactly those applied before each build. `patches/kernel/common` applies to every locked kernel, and the directories beside it to one. The kernel build skips a patch that is already applied, so after editing one, delete the kernel checkout.
 
 ## Trust
 
