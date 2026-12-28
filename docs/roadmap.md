@@ -62,16 +62,16 @@ After these, the campaign below starts.
 
 ## Fewer system modules
 
-Remove the modules of excluded features from every product, one at a time. They take 124 MB of the 1,348 MB `system` image of `whyred`. It starts when `feat/kernel-lts` is merged.
+Remove the modules of excluded features from every product, one at a time. They take 124 MB of the 1,348 MB `system` image of `whyred`. It starts when `feat/kernel-lts` is merged and Google Play has worked on `virtual-arm64-webview` as it is now: the owner signed in, and a real app installed and updated. Without that there is nothing to compare a removal with.
 
 **Rules**
 
 - `virtual-arm64` is the quick check, on a Mac. Each removal has to pass its boot checks before the next one starts.
-- Sandboxed Google Play has to reach the same point as before: the store's sign-in button on the default product, and Google's sign-in page on `virtual-arm64-webview`.
+- Sandboxed Google Play has to do the same as before: show the store's sign-in button on the default product, and install and update an app on `virtual-arm64-webview`.
 - `build.version.extensions.*` must not change. Android's `derive_sdk` calculates these versions from the modules it finds, and apps read them to decide what they may call.
 - A removal that needs a large patch to the framework is not worth it. Then only the module's apps and services go.
 
-**Status:** not started. What the sources say:
+**Status:** not started; waits for the owner's sign-in. What the sources say:
 
 | Module | MB | Counts for the SDK extension versions | How the system starts it |
 | --- | --- | --- | --- |
