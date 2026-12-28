@@ -23,19 +23,32 @@ PRODUCT_PACKAGES += \
     init.phone.rc \
     ueventd.phone.rc
 
-# Display: the kernel's modesetting driver, with everything drawn by the CPU.
+# Display: the kernel's modesetting driver. The processor draws everything, unless the product sets this for a phone whose graphics processor Mesa drives.
+ifeq ($(JFLTESPR_MESA),true)
+PRODUCT_PACKAGES += \
+    gralloc.minigbm \
+    libEGL_mesa.phone \
+    libGLESv2_mesa.phone \
+    libgallium_dri.phone
+PRODUCT_VENDOR_PROPERTIES += \
+    debug.hwui.renderer=skiagl \
+    debug.renderengine.backend=skiaglthreaded \
+    ro.hardware.egl=mesa
+else
 PRODUCT_REQUIRES_INSECURE_EXECMEM_FOR_SWIFTSHADER := true
+PRODUCT_PACKAGES += vulkan.pastel
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.cpuvulkan.version=4202496 \
+    ro.hardware.egl=angle \
+    ro.hardware.vulkan=pastel
+endif
 PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator-service.minigbm \
     com.android.hardware.graphics.composer.drm_hwcomposer \
-    mapper.minigbm \
-    vulkan.pastel
+    mapper.minigbm
 PRODUCT_VENDOR_PROPERTIES += \
     debug.sf.nobootanimation=1 \
-    ro.cpuvulkan.version=4202496 \
-    ro.hardware.egl=angle \
     ro.hardware.gralloc=minigbm \
-    ro.hardware.vulkan=pastel \
     ro.opengles.version=196609 \
     vendor.hwc.drm.device=/dev/dri/card0 \
     vendor.minigbm.debug=nocompression

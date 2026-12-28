@@ -188,6 +188,20 @@ export pure all() -> List[Target] {
       memory: 3072,
       screen: Screen(width: 1080, height: 2160),
     ),
+    Target(
+      name: "whyred-mesa",
+      arch: .Arm64,
+      product: "whyred_phone_mesa",
+      device: "whyred_mesa",
+      kernel: "whyred",
+      patches: ["build", "mainline", "product", "lean"],
+      modules: [],
+      output: "arm64",
+      packaging: .BootImage,
+      model: "whyred",
+      memory: 3072,
+      screen: Screen(width: 1080, height: 2160),
+    ),
   ]
 }
 

@@ -1,0 +1,4 @@
+# SwiftShader compiles shaders to machine code.
+allow bootanim self:process execmem;
+allow surfaceflinger self:process execmem;
+allow zygote self:process execmem;

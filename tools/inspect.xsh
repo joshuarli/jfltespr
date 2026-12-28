@@ -185,6 +185,29 @@ proc features(place: Path, target: registry.Target) -> Result[Check, Error] {
   checked("features", wrong, f"{declared} declared absent")
 }
 
+## Whether the image holds the libraries of the driver that draws, and lets the processes that draw make memory executable only for SwiftShader, which needs it.
+proc drawing(place: Path, rules: layout.Layout) -> Result[Check, Error] {
+  let vendor = fp"{place}/root/vendor"
+  let swiftshader = rules.drawing == .SwiftShader
+  let driver = ["egl/libEGL_mesa.so", "egl/libGLESv2_mesa.so", "hw/gralloc.minigbm.so", "libgallium_dri.so"]
+  var wrong: List[Str] = []
+  if fp"{vendor}/lib64/hw/vulkan.pastel.so".exists()? or fp"{vendor}/lib/hw/vulkan.pastel.so".exists()? {
+    if ! swiftshader { wrong += ["the image holds SwiftShader"] }
+  } else if swiftshader { wrong += ["the image lacks SwiftShader"] }
+  if ! swiftshader { wrong += [f"the image lacks {name}" for name in driver if ! fp"{vendor}/lib64/{name}".exists()?] }
+  let suffix = if swiftshader { "angle" } else { "mesa" }
+  if f"ro.hardware.egl={suffix}" not in fp"{vendor}/build.prop".read_lines()? { wrong += [f"ro.hardware.egl is not {suffix}"] }
+  let allowed = [
+    line
+    for policy in [fp"{place}/root/system/system/etc/selinux/plat_sepolicy.cil", fp"{vendor}/etc/selinux/vendor_sepolicy.cil"]
+    for line in policy.read_lines()?
+    if "execmem" in line and [name for name in ["bootanim", "surfaceflinger", "system_server", "zygote"] if line.starts_with(f"(allow {name} ") or line.starts_with(f"(allow {name}_")].len() > 0
+  ]
+  if swiftshader and allowed.is_empty() { wrong += ["no process that draws may make memory executable"] }
+  if ! swiftshader and ! allowed.is_empty() { wrong += [f"processes that draw may make memory executable: {allowed.join(" ")}"] }
+  checked("drawing", wrong, if swiftshader { "SwiftShader, with its exception for executable memory" } else { "Mesa, and no exception for executable memory" })
+}
+
 ## Libraries that a program names and no image or package holds.
 proc libraries(place: Path) -> Result[Check, Error] {
   var held: Map[Bool] = {}
@@ -266,6 +289,7 @@ cli main(name: Str) {
     roots(place)?,
     packages(place)?,
     features(place, target)?,
+    drawing(place, rules)?,
     libraries(place)?,
     services(place)?,
     symbols(place)?,

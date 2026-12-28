@@ -37,4 +37,5 @@ host.logged(
   host.budgeted(host.admits(), "jf-mesa", "6G", "90m", host.container_argv(box, ["/bin/sh", "/repo/tools/mesa/build.sh", f"{api}"])),
   fp"{cache}/logs/mesa.log",
 )
+run cp fp"{root}/tools/mesa/Android.bp" fp"{place}/install/vendor/lib64/Android.bp"
 print fp"{place}/libraries.txt".read_text()?.trim()

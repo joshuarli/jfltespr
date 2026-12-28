@@ -135,7 +135,11 @@ proc product_binds(target: registry.Target) -> Result[List[host.Bind], Error] {
   let firmware = if ! layout.firmware(root, board)?.packaged.is_empty() {
     [host.Bind(source: fp"{cache}/firmware/{board}", path: f"{inside}/firmware", writable: false)]
   } else { [] }
-  Ok([@sources, host.Bind(source: boot, path: f"{inside}/kernel", writable: false), @firmware])
+  # Every other product must build without it, because compiling Mesa needs the output of one of them.
+  let mesa = if layout.layout(target.name)?.drawing == .Mesa {
+    [host.Bind(source: fp"{cache}/mesa/install/vendor/lib64", path: f"{inside}/mesa", writable: false)]
+  } else { [] }
+  Ok([@sources, host.Bind(source: boot, path: f"{inside}/kernel", writable: false), @firmware, @mesa])
 }
 
 ## Build MODULES. Soong analyzes the product's packages, MODULES and what those need.

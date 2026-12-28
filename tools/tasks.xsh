@@ -1,5 +1,6 @@
 ##! This repository's task catalog. Buildlib owns ordering, exclusive resources and cancellation.
 
+use layout
 use registry
 use task_runner
 
@@ -23,9 +24,10 @@ pure kernel_step(target: registry.Target, board: Str) -> task_runner.Step {
 pure build_step(target: registry.Target) -> task_runner.Step {
   let kernel = if target.kernel != null { [f"kernel-{target.name}"] } else { [] }
   let firmware = if target.kernel == "whyred" { ["firmware-whyred"] } else { [] }
+  let mesa = if layout.layout(target.name)?.drawing == .Mesa { ["mesa-whyred"] } else { [] }
   task_runner.Step(
     name: f"build-{target.name}",
-    needs: ["native-tools", @kernel, @firmware],
+    needs: ["native-tools", @kernel, @firmware, @mesa],
     resources: ["android-tree"],
     effects: [.Write],
     action: .Argv(tool("aosp", ["build", target.name])),
@@ -78,7 +80,7 @@ let catalog = task_runner.Catalog(
         resources: ["android-tree"],
         effects: [.Write, .Delete],
         action: .Argv(tool("inspect", [phone])),
-      ) for phone in ["jfltespr", "whyred", "whyred-webview"]
+      ) for phone in ["jfltespr", "whyred", "whyred-webview", "whyred-mesa"]
     ],
     @[
       task_runner.Step(
@@ -226,6 +228,12 @@ let catalog = task_runner.Catalog(
     ),
     task_runner.Task(name: "check-whyred-webview", summary: "Take that variant's images apart with the same checks", targets: ["check-whyred-webview"]),
     task_runner.Task(name: "rehearse-whyred-webview", summary: "The same rehearsal for that variant's images", targets: ["rehearse-whyred-webview"]),
+    task_runner.Task(
+      name: "build-whyred-mesa",
+      summary: "Build the Redmi Note 5 variant that its graphics processor draws, without the exception for executable memory; not for a first start",
+      targets: ["build-whyred-mesa"],
+    ),
+    task_runner.Task(name: "check-whyred-mesa", summary: "Take that variant's images apart with the same checks", targets: ["check-whyred-mesa"]),
     task_runner.Task(name: "rehearse-jfltespr", summary: "The same rehearsal for the SPH-L720's images on the ARMv7 virtual phone", targets: ["rehearse-jfltespr"]),
     task_runner.Task(name: "mesa-whyred", summary: "Compile Mesa's driver for the Redmi Note 5's graphics processor, apart from the images", targets: ["mesa-whyred"]),
     task_runner.Task(name: "check-jfltespr", summary: "The same checks for the SPH-L720's images", targets: ["check-jfltespr"]),
