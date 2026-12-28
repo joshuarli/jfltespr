@@ -41,7 +41,7 @@ Add an ARM64 phone to the project without giving up the first one, and prove eve
 8. **WebView variant.** Done. Google's sign-in needs a WebView, so the owner approved a labelled `whyred-webview` with GrapheneOS's own provider and no browser. Both variants pass the image checks and the rehearsal. Plain `whyred` stays without one and is the default.
 9. **Maintained kernels.** Done. Both kernel sources are on Linux 7.3.11, a long-term release, and are still separate. Every kernel carries GrapheneOS's per-app SELinux restrictions. Android sets all of them for an app except the ban on executable memory, which software drawing needs. Every virtual target and rehearsal passes again.
 
-After these, the campaign below starts.
+The section below closes what can be done without a phone.
 
 **Needs environment**
 
@@ -60,35 +60,37 @@ After these, the campaign below starts.
 
 `whyred` needs more of its own because its Wi-Fi depends on the modem's processor, and because every firmware file is listed with its origin. Some things exist twice on purpose. There are two kernel sources, because each phone's drivers are maintained by a different community, and no merged tree. Each board has its own mount table, boot image header and partition sizes, because these describe the phone and must not follow the other one's.
 
-## Fewer system modules
+## Closing the work without a phone
 
-Remove the modules of excluded features from every product, one at a time. They take 124 MB of the 1,348 MB `system` image of `whyred`. It starts when `feat/kernel-lts` is merged and Google Play has worked on `virtual-arm64-webview` as it is now: the owner signed in, and a real app installed and updated. Without that there is nothing to compare a removal with.
+Work without a phone has found most of the faults it can find. What was started is to be finished and frozen as `v0.1.0-prehardware`, and then the work stops until a phone answers the open questions. The owner paused it before that. The build tree, every image and the virtual phones' data were deleted to free the disk, so the next build starts from `make sync`.
 
-**Rules**
+| | Work | State |
+| --- | --- | --- |
+| 1 | Linux 7.3 and GrapheneOS's restrictions pass every check and are merged | Done |
+| 2 | One pass over the system modules of excluded features | Written on the branch `feat/prehardware`. A first version kept Android from starting; the corrected one has not been built |
+| 3 | An optional `whyred-mesa` that the graphics processor draws, built and checked offline. `whyred` keeps drawing in software | Written on the same branch, not built |
+| 4 | Every target passes its checks again | Open. Every ARM target passed on Linux 7.3.11. `virtual-x86_64`, whose build does not use these kernels, last passed before them |
+| 5 | The images for the phones, with diagnostic images, checksums, symbols, firmware needs and first-start and recovery procedures | The procedures are written, and both phones have a diagnostic image. No image was kept |
+| 6 | `virtual-arm64-webview` ready for the owner to sign in to Google and install an app | Open. On Linux 7.3.11 the store shows its sign-in button; Google's page timed out twice on the busy host |
+| 7 | The tag, and one ordered list for the first days with a phone | The list is below. No tag, because lines 2 to 6 are open |
 
-- `virtual-arm64` is the quick check, on a Mac. Each removal has to pass its boot checks before the next one starts.
-- Sandboxed Google Play has to do the same as before: show the store's sign-in button on the default product, and install and update an app on `virtual-arm64-webview`.
-- `build.version.extensions.*` must not change. Android's `derive_sdk` calculates these versions from the modules it finds, and apps read them to decide what they may call.
-- A removal that needs a large patch to the framework is not worth it. Then only the module's apps and services go.
+**To go on:** build and boot `virtual-armv7` from `feat/prehardware` first, because that is where the module change failed. Then build `jfltespr` and the ARM64 targets, and `whyred-mesa` after `make mesa-whyred`. Merge the branch when all pass.
 
-**Status:** not started; waits for the owner's sign-in. What the sources say:
+**The pass over the modules** removes only apps in them that no user of the product has, with the libraries only those apps load: those for Bluetooth, NFC, financed phones, installed web pages, federated learning and health backups. The modules' classes stay, because any app may link them, and so do the SDK extension versions. Three more apps that no user has must stay for the permissions they define. Without the health app, which defines the one for heart rate, Android does not start. What would need changes to Android's framework stays too: `uwb`, whose library belongs to a system service, `npumanager`, whose classes are public, and all system services of the other modules.
 
-| Module | MB | Counts for the SDK extension versions | How the system starts it |
-| --- | --- | --- | --- |
-| `npumanager` | 6.6 | No | Only with a feature this product lacks. `RELEASE_NPUMANAGER_MODULE` leaves the module out |
-| `devicelock` | 6.3 | No | Only with a feature |
-| `uwb` | 6.3 | No | Only with a feature |
-| `nfcservices` | 11.6 | No | Apps link its classes |
-| `telephonycore` | 5.9 | No | About 590 files of the framework, Settings and SystemUI use telephony classes |
-| `bt` | 29.4 | No | Only with a feature, but about 490 files use Bluetooth classes |
-| `adservices` | 22.9 | Yes, Android 13 | Always |
-| `ondevicepersonalization` | 17.4 | Yes, Android 13 | Unless `ro.system_settings.service.odp_enabled` is false |
-| `healthfitness` | 18.1 | Yes, Android 14 | Always |
+**The first days with a phone**, in this order. The `whyred` comes first: a computer can start a kernel on it without writing anything, its Android is 64-bit, and Google still makes Play services for it. Numbered steps are those of the [Redmi Note 5 Pro](compatibility/whyred.md) and the [Galaxy S4](compatibility/sph-l720.md).
 
-**Sequence**
+| | What to do | It passes when |
+| --- | --- | --- |
+| 1 | `whyred`, steps 1 to 3: inventory, unlocking, stock firmware, frozen images. The owner's work, except for the inventory | The names, sizes and panel fit, and the stock package is at hand |
+| 2 | Step 4: the diagnostic start | The kernel's report is on the screen or on the serial port |
+| 3 | Step 5: Android's first start, with plain `whyred` | Setup ends at the home screen, with touch and backlight, and `adb` works |
+| 4 | Charging, battery level and temperature. Until this passes, do not leave the phone charging alone | `power_supply` agrees with a USB meter, and charging stops at full |
+| 5 | Wi-Fi | It joins a WPA2 network, and still does after a restart |
+| 6 | **The security gate.** Write `whyred-mesa` and read `su 0 sh -c 'cat /proc/$(pidof com.android.systemui)/attr/grapheneos_flags'` | Everything that draws works, and the answer is `1ff`, not `1fe`. Then `whyred` draws with Mesa, and SwiftShader with its exception for executable memory stays only in a diagnostic build |
+| 7 | Google Play on `whyred-webview`, after the owner has signed in on the virtual phone | An app installs and updates |
+| 8 | Sleep and wake, then battery life. Donors report that sleep does not work | The phone wakes by its power key and loses little charge overnight |
+| 9 | Speaker, headphones, sensors and vibration | Each works in Android |
+| 10 | `jfltespr`, steps 1 to 6, then its Wi-Fi firmware | The same as for lines 1 to 5 |
 
-1. Record the extension versions in the boot checks, so that a change fails them.
-2. Leave out `npumanager`, `devicelock` and `uwb`. Besides the package lists, each has an entry in `default_art_config.mk` and a call in `SystemServiceRegistry`.
-3. For the three modules that count, keep the module with its classes and version, and remove its apps and services.
-4. For `bt`, `nfcservices` and `telephonycore`, do the same: apps such as Play services link their classes, so the classes stay.
-5. Build and check all other targets again.
+Not before these: the BPF compiler on 32-bit ARM, Vulkan, faster builds, and more phones.
