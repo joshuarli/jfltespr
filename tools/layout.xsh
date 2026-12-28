@@ -25,9 +25,9 @@ type OnPhone = {path: Str, partition: Str?, use: Str}
 ## All firmware one board uses.
 export type Firmware = {packaged: List[Packaged], on_the_phone: List[OnPhone]}
 
-## The firmware of the board DEVICE, from its `firmware.json` below the repository ROOT. A board without that file uses none.
-export proc firmware(root: Path, device: Str) [fs, error] -> Result[Firmware, Error] {
-  let manifest = fp"{root}/device/{device}/firmware.json"
+## The firmware of BOARD, a kernel's name in the registry, from its `firmware.json` below the repository ROOT. A board without that file uses none.
+export proc firmware(root: Path, board: Str) [fs, error] -> Result[Firmware, Error] {
+  let manifest = fp"{root}/device/{board}/firmware.json"
   if manifest.exists()? { json.read(manifest)?.require()? } else { Firmware(packaged: [], on_the_phone: []) }
 }
 
@@ -51,7 +51,7 @@ export pure layout(target: Str) -> Layout? {
       images: {system: "super.img"},
       misc: "fota",
     )
-    "whyred" => Layout(
+    "whyred" | "whyred-webview" => Layout(
       header: ["boot image header version: 0", "page size: 4096"],
       boot: 67108864,
       partitions: {system: 3221225472, vendor: 838860800},

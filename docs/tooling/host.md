@@ -17,6 +17,7 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `build-jfltespr` | The phone's Android images, including a boot image that fits its 10 MiB partition |
 | `kernel-whyred`, `build-whyred` | The Redmi Note 5 Pro's kernel, Android images, and a boot image for each display panel |
 | `mesa-whyred` | Mesa's OpenGL ES driver for the Redmi Note 5 Pro's graphics processor, compiled apart from the images |
+| `build-whyred-webview`, `check-whyred-webview`, `rehearse-whyred-webview` | The variant of the Redmi Note 5 Pro's images that has a WebView |
 | `check-jfltespr`, `check-whyred` | The phone's finished images taken apart and checked, as described below |
 | `rehearse-jfltespr`, `rehearse-whyred` | A phone's own Android images on the virtual phone's kernel and hardware, with the same checks |
 | `probe-virtual-armv7`, `probe-virtual-arm64` | The locked kernel booted alone with the kernel and binder probe |
@@ -36,7 +37,7 @@ After a build, `tools/graph.xsh` reads its Ninja graph and log: `query` finds ou
 
 Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CACHE`. Every tool writes its log to `logs/` there and prints the end of it when a command fails.
 
-The Android sources take 116 GB. `manifests/local.xml` leaves out prebuilt projects that no target here uses. Build outputs go to `out/virtual-x86_64`, `out/armv7` and `out/arm64`, one directory for all products of an architecture, so that they share compiled files. Both ARMv7 products together take 65 GB, of which `soong/` holds 53 GB of intermediate files. They take that little because three settings leave out what nobody here reads:
+The Android sources took 155 GB and now take 116 GB. `manifests/local.xml` leaves out prebuilt projects that no target here uses. The versions of Clang and Rust in `prebuilts` that this Android does not compile with were deleted by hand; a sync does not delete them, and may bring them back. Build outputs go to `out/virtual-x86_64`, `out/armv7` and `out/arm64`, one directory for all products of an architecture, so that they share compiled files. Both ARMv7 products together take 65 GB, of which `soong/` holds 53 GB of intermediate files. They take that little because three settings leave out what nobody here reads:
 
 - C and C++ are compiled without debug information, except the C library, whose unwind tables need line tables on 32-bit ARM (`patches/build/0007`).
 - Rust is compiled without it too (`patches/build/0006`).
@@ -101,7 +102,7 @@ Some parts of excluded features stay as unused code. The Bluetooth, NFC and UWB 
 
 ## The variant with a WebView
 
-`virtual-arm64-webview` is `virtual-arm64` plus GrapheneOS's own WebView, Vanadium, from the locked tree. It still has no browser. It exists because Google's sign-in page is drawn in a WebView, so nobody can sign in on the default product; the [report on the Redmi Note 5 Pro](../compatibility/whyred.md) has the evidence. It departs from the product the README describes and never replaces it. A product becomes this variant by setting `JFLTESPR_WEBVIEW` before it inherits the shared part. There is none for 32-bit ARM, for which GrapheneOS builds no Vanadium.
+`virtual-arm64-webview` is `virtual-arm64` plus GrapheneOS's own WebView, Vanadium, from the locked tree. It still has no browser. It exists because Google's sign-in page is drawn in a WebView, so nobody can sign in on the default product; the [report on the Redmi Note 5 Pro](../compatibility/whyred.md) has the evidence. `whyred-webview` is the same variant of the images for the Redmi Note 5 Pro. Both depart from the product the README describes and never replace it. A product becomes this variant by setting `JFLTESPR_WEBVIEW` before it inherits the shared part. There is none for 32-bit ARM, for which GrapheneOS builds no Vanadium.
 
 ## The products for real phones
 

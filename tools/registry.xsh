@@ -174,6 +174,20 @@ export pure all() -> List[Target] {
       memory: 3072,
       screen: Screen(width: 1080, height: 2160),
     ),
+    Target(
+      name: "whyred-webview",
+      arch: .Arm64,
+      product: "whyred_phone_webview",
+      device: "whyred_webview",
+      kernel: "whyred",
+      patches: ["build", "mainline", "product"],
+      modules: [],
+      output: "arm64",
+      packaging: .BootImage,
+      model: "whyred",
+      memory: 3072,
+      screen: Screen(width: 1080, height: 2160),
+    ),
   ]
 }
 

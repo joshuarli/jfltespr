@@ -83,7 +83,7 @@ Tried on the ARM64 virtual phone with a network, with Google's unmodified packag
 | Default, no WebView | The Play Store reaches Google's servers and shows its own "Sign in" button. Pressing it crashes Play services in `WebViewFactory.getProvider`: Google draws the sign-in page in a WebView |
 | `virtual-arm64-webview` | Google's sign-in page appears and asks for an email address or phone number. The first try ended in a network error after minutes on the emulated processor; the second worked |
 
-So nobody can sign in to Google on the default product. The images for the phone are the default product. To give them a WebView, set `JFLTESPR_WEBVIEW` as the virtual variant does; whether to do so is the owner's decision.
+So nobody can sign in to Google on the default product. The phone therefore has two sets of images. `whyred` is the default product. `whyred-webview` adds GrapheneOS's WebView and nothing else, and is the one to use for Google Play. `make build-whyred-webview`, `check-whyred-webview` and `rehearse-whyred-webview` treat it like the default, and its boot images are in `phone/whyred-webview` in the cache.
 
 ## Questions only the phone can answer
 

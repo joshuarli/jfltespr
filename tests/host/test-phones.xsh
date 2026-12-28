@@ -57,12 +57,13 @@ test boards_agree_with_the_layouts { |ctx|
   for target in registry.all() {
     let rules = layout.layout(target.name)
     if rules != null {
-      let board = fp"{root}/device/{target.device}/BoardConfig.mk".read_text()?
+      let place = fp"{root}/device/{target.kernel ?? ""}"
+      let board = fp"{place}/BoardConfig.mk".read_text()?
       assert f"BOARD_BOOTIMAGE_PARTITION_SIZE := {rules.boot}\n" in board
       assert f"androidboot.hardware={rules.hardware} " in board
       for {key: name, value: size} in rules.partitions { assert f"BOARD_{name.upper()}IMAGE_PARTITION_SIZE := {size}\n" in board }
       if let shared = rules.shared { assert f"BOARD_ANDROID_SIZE := {shared}\n" in board }
-      assert f"/dev/block/by-name/{rules.misc} /misc " in fp"{root}/device/{target.device}/fstab.{rules.hardware}".read_text()?
+      assert f"/dev/block/by-name/{rules.misc} /misc " in fp"{place}/fstab.{rules.hardware}".read_text()?
     }
   }
 }

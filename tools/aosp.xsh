@@ -132,8 +132,8 @@ proc product_binds(target: registry.Target) -> Result[List[host.Bind], Error] {
     for entry in fs.children(fp"{root}/device")?
   ]
   let boot = registry.boot_directory(kernel, fp"{cache}/kernel/out-{board}")
-  let firmware = if ! layout.firmware(root, target.device)?.packaged.is_empty() {
-    [host.Bind(source: fp"{cache}/firmware/{target.device}", path: f"{inside}/firmware", writable: false)]
+  let firmware = if ! layout.firmware(root, board)?.packaged.is_empty() {
+    [host.Bind(source: fp"{cache}/firmware/{board}", path: f"{inside}/firmware", writable: false)]
   } else { [] }
   Ok([@sources, host.Bind(source: boot, path: f"{inside}/kernel", writable: false), @firmware])
 }

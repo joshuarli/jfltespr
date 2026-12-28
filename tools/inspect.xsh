@@ -106,8 +106,8 @@ proc logical(place: Path, parts: Path, rules: layout.Layout) -> Result[Check, Er
 }
 
 ## Every file below a `firmware` directory, against the manifest. Any other firmware in the images came from somewhere unrecorded.
-proc firmware(place: Path, target: registry.Target) -> Result[Check, Error] {
-  let manifest = layout.firmware(root, target.device)?
+proc firmware(place: Path, board: Str) -> Result[Check, Error] {
+  let manifest = layout.firmware(root, board)?
   let vendor = fp"{place}/root/vendor/firmware"
   var wrong: List[Str] = []
   for file in manifest.packaged {
@@ -120,7 +120,7 @@ proc firmware(place: Path, target: registry.Target) -> Result[Check, Error] {
     for entry in fs.walk(vendor, gitignore: false, hidden: true)? |> where .kind == "file" {
       let relative = f"{entry.path}".split("/vendor/firmware/")[1]
       # A copy of the manifest keeps the mount point of the phone's own firmware in the image.
-      continue when hash.sha256(entry.path)? == hash.sha256(fp"{root}/device/{target.device}/firmware.json")?
+      continue when hash.sha256(entry.path)? == hash.sha256(fp"{root}/device/{board}/firmware.json")?
       if relative not in known { wrong += [f"{relative} is not in the manifest"] }
     }
   }
@@ -157,12 +157,22 @@ proc roots(place: Path) -> Result[Check, Error] {
   checked("roots", wrong, "product and system_ext are where Android looks for them")
 }
 
-proc features(place: Path) -> Result[Check, Error] {
+## The lists of absent features. A product whose package list has the WebView must hold it and not call it absent; any other must not hold it.
+proc features(place: Path, target: registry.Target) -> Result[Check, Error] {
+  let listed = fp"{root}/device/{target.device}/packages.txt"
+  let webview = if listed.exists()? { "package:app.vanadium.webview" in listed.read_lines()? } else { false }
   var declared = 0
   var wrong: List[Str] = []
+  let provider = [entry.path for entry in fs.walk(fp"{place}/root", gitignore: false, hidden: true)? if entry.name == "TrichromeWebView.apk"]
+  if webview and provider.is_empty() { wrong += ["the image lacks the WebView"] }
+  if ! webview and ! provider.is_empty() { wrong += ["the image holds a WebView"] }
   for name in ["exclusions", "no_webview"] {
     let source = fp"{root}/device/common/{name}.xml".read_text()?
     let installed = fp"{place}/root/vendor/etc/permissions/jfltespr_{name}.xml"
+    if webview and name == "no_webview" {
+      if installed.exists()? { wrong += [f"the image has {name}.xml, which denies its WebView"] }
+      continue
+    }
     declared += [line for line in source.lines() if "<unavailable-feature" in line].len()
     if ! installed.exists()? or installed.read_text()? != source { wrong += [f"the image lacks {name}.xml, a list of absent features"] }
   }
@@ -236,10 +246,10 @@ cli main(name: Str) {
   }
   checks += [
     partitions(place, rules)?,
-    firmware(place, target)?,
+    firmware(place, board)?,
     roots(place)?,
     packages(place)?,
-    features(place)?,
+    features(place, target)?,
     libraries(place)?,
     services(place)?,
     interfaces(place)?,

@@ -1,0 +1,4 @@
+package:app.grapheneos.speechservices
+package:app.vanadium.config
+package:app.vanadium.webview
+package:com.android.talkback

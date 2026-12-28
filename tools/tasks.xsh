@@ -22,7 +22,7 @@ pure kernel_step(target: registry.Target, board: Str) -> task_runner.Step {
 
 pure build_step(target: registry.Target) -> task_runner.Step {
   let kernel = if target.kernel != null { [f"kernel-{target.name}"] } else { [] }
-  let firmware = if target.name == "whyred" { ["firmware-whyred"] } else { [] }
+  let firmware = if target.kernel == "whyred" { ["firmware-whyred"] } else { [] }
   task_runner.Step(
     name: f"build-{target.name}",
     needs: ["native-tools", @kernel, @firmware],
@@ -78,7 +78,7 @@ let catalog = task_runner.Catalog(
         resources: ["android-tree"],
         effects: [.Write, .Delete],
         action: .Argv(tool("inspect", [phone])),
-      ) for phone in ["jfltespr", "whyred"]
+      ) for phone in ["jfltespr", "whyred", "whyred-webview"]
     ],
     @[
       task_runner.Step(
@@ -90,6 +90,7 @@ let catalog = task_runner.Catalog(
       ) for {phone, kernel, guest} in [
         {phone: "jfltespr", kernel: "kernel-virtual-armv7", guest: "armv7-guest"},
         {phone: "whyred", kernel: "kernel-virtual-arm64", guest: "arm64-guest"},
+        {phone: "whyred-webview", kernel: "kernel-virtual-arm64", guest: "arm64-guest"},
       ]
     ],
     task_runner.Step(
@@ -211,6 +212,13 @@ let catalog = task_runner.Catalog(
     task_runner.Task(name: "build-whyred", summary: "Build the images for the Redmi Note 5, which fails when one exceeds its partition", targets: ["build-whyred"]),
     task_runner.Task(name: "check-whyred", summary: "Take those images apart and check them against the phone's bootloader, partitions, firmware and exclusions", targets: ["check-whyred"]),
     task_runner.Task(name: "rehearse-whyred", summary: "Boot the Redmi Note 5's Android images on the ARM64 virtual phone's kernel and hardware, with its checks", targets: ["rehearse-whyred"]),
+    task_runner.Task(
+      name: "build-whyred-webview",
+      summary: "Build the Redmi Note 5 variant that adds GrapheneOS's WebView, which Google sign-in needs, and departs from the default product",
+      targets: ["build-whyred-webview"],
+    ),
+    task_runner.Task(name: "check-whyred-webview", summary: "Take that variant's images apart with the same checks", targets: ["check-whyred-webview"]),
+    task_runner.Task(name: "rehearse-whyred-webview", summary: "The same rehearsal for that variant's images", targets: ["rehearse-whyred-webview"]),
     task_runner.Task(name: "rehearse-jfltespr", summary: "The same rehearsal for the SPH-L720's images on the ARMv7 virtual phone", targets: ["rehearse-jfltespr"]),
     task_runner.Task(name: "mesa-whyred", summary: "Compile Mesa's driver for the Redmi Note 5's graphics processor, apart from the images", targets: ["mesa-whyred"]),
     task_runner.Task(name: "check-jfltespr", summary: "The same checks for the SPH-L720's images", targets: ["check-jfltespr"]),
