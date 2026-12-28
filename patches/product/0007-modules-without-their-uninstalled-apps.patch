@@ -1,0 +1,119 @@
+Leave out the apps in modules that no user of this product has
+
+These modules hold classes that every app may link, so they stay, with their
+SDK extension versions. The apps left out serve hardware and features the
+product declares absent, and were already installed for no user. So their
+files, and the native libraries and tools only they load, can go.
+
+Android reads the manifest of an app that no user has, too. So an app stays
+when other code needs a permission it defines: AdServicesApk,
+HealthConnectController, without which Android does not start, and
+OnDevicePersonalization, whose permission its system service checks.
+
+diff --git a/packages/modules/Bluetooth/apex/Android.bp b/packages/modules/Bluetooth/apex/Android.bp
+--- a/packages/modules/Bluetooth/apex/Android.bp
++++ b/packages/modules/Bluetooth/apex/Android.bp
+@@ -29,17 +29,6 @@ apex {
+         "bluetoothapk-platform-compat-config",
+         "framework-bluetooth-compat-config",
+     ],
+-    apps: ["Bluetooth"],
+-
+-    multilib: {
+-        first: {
+-            // Extractor process runs only with the primary ABI.
+-            jni_libs: [
+-                "libbluetooth_jni",
+-            ],
+-        },
+-    },
+-
+     prebuilts: [
+         "audio_set_configurations_bfbs",
+         "audio_set_configurations_json",
+diff --git a/packages/modules/DeviceLock/apex/Android.bp b/packages/modules/DeviceLock/apex/Android.bp
+--- a/packages/modules/DeviceLock/apex/Android.bp
++++ b/packages/modules/DeviceLock/apex/Android.bp
+@@ -89,9 +89,6 @@ apex {
+     file_contexts: ":com.android.devicelock-file_contexts",
+     key: "com.android.devicelock.key",
+     certificate: ":com.android.devicelock.certificate",
+-    apps: [
+-        "DeviceLockController",
+-    ],
+     updatable: false,
+     future_updatable: true,
+ }
+diff --git a/packages/modules/HealthFitness/apex/Android.bp b/packages/modules/HealthFitness/apex/Android.bp
+--- a/packages/modules/HealthFitness/apex/Android.bp
++++ b/packages/modules/HealthFitness/apex/Android.bp
+@@ -31,10 +31,9 @@ apex {
+     name: "com.android.healthfitness",
+     manifest: "manifest.json",
+     file_contexts: ":com.android.healthfitness-file_contexts",
+     apps: [
+-        "HealthConnectBackupRestore",
+         "HealthConnectController",
+     ],
+     prebuilts: ["current_sdkinfo"],
+     key: "com.android.healthfitness.key",
+     min_sdk_version: "34",
+diff --git a/packages/modules/Nfc/apex/Android.bp b/packages/modules/Nfc/apex/Android.bp
+--- a/packages/modules/Nfc/apex/Android.bp
++++ b/packages/modules/Nfc/apex/Android.bp
+@@ -43,17 +43,7 @@ soong_config_module_type {
+ custom_apex {
+     name: "com.android.nfcservices",
+     manifest: "manifest.json",
+-    apps: ["NfcNciApex"],
+     defaults: ["b-launched-apex-module"],
+-    multilib: {
+-        first: {
+-            // Extractor process runs only with the primary ABI.
+-            jni_libs: [
+-                "libnfc_nci_jni",
+-                "libnfc_rust_jni",
+-            ],
+-        },
+-    },
+     soong_config_variables: {
+         nfc_apex_bootclasspath_fragment: {
+             bootclasspath_fragments: ["com.android.nfcservices-bootclasspath-fragment"],
+diff --git a/packages/modules/OnDevicePersonalization/apex/Android.bp b/packages/modules/OnDevicePersonalization/apex/Android.bp
+--- a/packages/modules/OnDevicePersonalization/apex/Android.bp
++++ b/packages/modules/OnDevicePersonalization/apex/Android.bp
+@@ -89,20 +89,15 @@ apex {
+     name: "com.android.ondevicepersonalization",
+     androidManifest: ":com.android.ondevicepersonalization-androidManifest",
+     manifest: "manifest.json",
+     apps: [
+         "OnDevicePersonalization",
+-        "FederatedCompute",
+     ],
+     file_contexts: ":com.android.ondevicepersonalization-file_contexts",
+     key: "com.android.ondevicepersonalization.key",
+     bootclasspath_fragments: ["com.android.ondevicepersonalization-bootclasspath-fragment"],
+     systemserverclasspath_fragments: ["com.android.ondevicepersonalization-systemserverclasspath-fragment"],
+     defaults: ["t-launched-apex-module"],
+     prebuilts: ["current_sdkinfo"],
+-    jni_libs: [
+-        "libfcp_cpp_dep_jni",
+-        "libfcp_hpke_jni",
+-    ],
+     visibility: [
+         "//packages/modules/common/build",
+     ],
+diff --git a/packages/modules/WebApp/apex/Android.bp b/packages/modules/WebApp/apex/Android.bp
+--- a/packages/modules/WebApp/apex/Android.bp
++++ b/packages/modules/WebApp/apex/Android.bp
+@@ -41,10 +41,6 @@ apex {
+     certificate: ":com.android.webapp.certificate",
+     defaults: ["c-launched-apex-module"],
+ 
+-    // AAPT2 is required to compile resources
+-    binaries: ["aapt2"],
+-    prebuilts: ["webapp-template-res"],
+-    apps: ["WebAppService"],
+     bootclasspath_fragments: ["com.android.webapp-bootclasspath-fragment"],
+ 
+     licenses: [

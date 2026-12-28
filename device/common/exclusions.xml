@@ -10,38 +10,13 @@
     <unavailable-feature name="android.software.device_lock" />
     <unavailable-feature name="android.software.print" />
 
-    <!-- These apps ship inside modules whose libraries every app loads at boot, so the module stays and only the app is left uninstalled. -->
+    <!-- These apps ship inside modules that stay. The first three define permissions that Android or other apps need, and the last holds the resources of a system service. -->
     <install-in-user-type package="com.android.adservices.api">
         <do-not-install-in user-type="SYSTEM" />
         <do-not-install-in user-type="FULL" />
         <do-not-install-in user-type="PROFILE" />
     </install-in-user-type>
-    <install-in-user-type package="com.android.bluetooth">
-        <do-not-install-in user-type="SYSTEM" />
-        <do-not-install-in user-type="FULL" />
-        <do-not-install-in user-type="PROFILE" />
-    </install-in-user-type>
-    <install-in-user-type package="com.android.devicelockcontroller">
-        <do-not-install-in user-type="SYSTEM" />
-        <do-not-install-in user-type="FULL" />
-        <do-not-install-in user-type="PROFILE" />
-    </install-in-user-type>
-    <install-in-user-type package="com.android.federatedcompute.services">
-        <do-not-install-in user-type="SYSTEM" />
-        <do-not-install-in user-type="FULL" />
-        <do-not-install-in user-type="PROFILE" />
-    </install-in-user-type>
-    <install-in-user-type package="com.android.health.connect.backuprestore">
-        <do-not-install-in user-type="SYSTEM" />
-        <do-not-install-in user-type="FULL" />
-        <do-not-install-in user-type="PROFILE" />
-    </install-in-user-type>
     <install-in-user-type package="com.android.healthconnect.controller">
-        <do-not-install-in user-type="SYSTEM" />
-        <do-not-install-in user-type="FULL" />
-        <do-not-install-in user-type="PROFILE" />
-    </install-in-user-type>
-    <install-in-user-type package="com.android.nfc">
         <do-not-install-in user-type="SYSTEM" />
         <do-not-install-in user-type="FULL" />
         <do-not-install-in user-type="PROFILE" />
@@ -52,11 +27,6 @@
         <do-not-install-in user-type="PROFILE" />
     </install-in-user-type>
     <install-in-user-type package="com.android.uwb.resources">
-        <do-not-install-in user-type="SYSTEM" />
-        <do-not-install-in user-type="FULL" />
-        <do-not-install-in user-type="PROFILE" />
-    </install-in-user-type>
-    <install-in-user-type package="com.android.webapp.service">
         <do-not-install-in user-type="SYSTEM" />
         <do-not-install-in user-type="FULL" />
         <do-not-install-in user-type="PROFILE" />
