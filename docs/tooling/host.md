@@ -44,9 +44,19 @@ The Android sources took 155 GB and now take 116 GB. `manifests/local.xml` leave
 - The dependency files that Ninja has already read into its log are deleted after each build.
 - So are the copies of the finished images and their files that Soong keeps among its intermediate files, 5 to 6 GB for each product.
 
-Without them the first ARMv7 product and a fifth of the second took 76 GB. Once an architecture's images are built and checked, its `soong/` directory can be deleted. The images in `target/product` and the tools in `host` are all that the checks and boots need. The next build then compiles everything again.
+Without them the first ARMv7 product and a fifth of the second took 76 GB. Once an architecture's images are built and `tools/inspect.xsh` has kept their symbols, its `soong/` directory can be deleted. The images in `target/product` and the tools in `host` are all that the checks and boots need. The next build then compiles everything again.
 
-To trace a crash to its source line, build with `sh bootstrap/buildlib-tasks tools/aosp.xsh build --symbols TARGET`. It keeps the debug information, by leaving out `patches/lean` and Soong's setting, and puts everything in a directory of its own, such as `out/arm64-symbols`. The unstripped libraries are in `target/product/DEVICE/symbols` there, and the phone's boot images in `phone/TARGET-symbols`. Expect it to need more space than a normal build. Use its symbols with its own images: nothing here has shown that the addresses match a normal build's.
+## Symbols for crash logs
+
+Android's crash logs name each library by its build ID and give addresses in it. The files in the images are stripped, so those addresses mean nothing without the unstripped file of the same build. `tools/inspect.xsh TARGET` finds that file for every native program in a phone's images, and the kernel's `vmlinux`, and keeps them in `phone/TARGET/symbols` beside the boot images. Its `symbols` check names every program that has none.
+
+Run it before deleting `soong/`. The unstripped files exist only there: this kind of build leaves `target/product/DEVICE/symbols` empty. Images whose symbols are lost have to be built again before they go on a phone.
+
+To turn an address from a crash log into a function, run this in the build container:
+
+    llvm-symbolizer --debug-file-directory=phone/TARGET/symbols 'BUILDID:5ac15c56… 0x1234'
+
+A normal build has function names only. Every target also has a second one, `TARGET-symbols`, which keeps line tables too, by leaving out `patches/lean` and raising Soong's debug level. It has directories of its own, such as `out/arm64-symbols` and `phone/whyred-symbols`, and takes the same commands. Use its symbols with its own images: nothing here has shown that a normal build has the same addresses. It takes more disk space and has not been built for a whole phone yet.
 
 ## Isolation and memory
 
@@ -133,7 +143,7 @@ The screen is on a VNC socket, and the command prints how to reach it over SSH. 
 
 ## Patches
 
-`patches/build` changes build tools and applies to every target. `patches/lean` leaves out debug information and applies to every build without `--symbols`. `patches/mainline` is for every target with a mainline kernel, `patches/product` holds what the minimal product needs on any processor, and `patches/armv7` applies only to 32-bit ARM, so the emulator product stays unmodified GrapheneOS. The registry names the directories of each target, and `tools/aosp.xsh` leaves exactly those applied before each build. `patches/kernel/common` applies to every locked kernel, and the directories beside it to one. The kernel build skips a patch that is already applied, so after editing one, delete the kernel checkout.
+`patches/build` changes build tools and applies to every target. `patches/lean` leaves out debug information and applies to every target except the `-symbols` ones. `patches/mainline` is for every target with a mainline kernel, `patches/product` holds what the minimal product needs on any processor, and `patches/armv7` applies only to 32-bit ARM, so the emulator product stays unmodified GrapheneOS. The registry names the directories of each target, and `tools/aosp.xsh` leaves exactly those applied before each build. `patches/kernel/common` applies to every locked kernel, and the directories beside it to one. The kernel build skips a patch that is already applied, so after editing one, delete the kernel checkout.
 
 ## Trust
 

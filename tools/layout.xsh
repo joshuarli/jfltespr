@@ -33,7 +33,7 @@ export proc firmware(root: Path, board: Str) [fs, error] -> Result[Firmware, Err
 
 ## The layout of the phone TARGET, or nothing when it is not a phone.
 export pure layout(target: Str) -> Layout? {
-  match target {
+  match target.replace(registry.SYMBOLS, with: "") {
     "jfltespr" => Layout(
       header: [
         "boot image header version: 0",

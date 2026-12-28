@@ -12,12 +12,7 @@ const MEMORY = "14G"
 ## A rule in `hardware/ril` runs this tool without declaring it, so analysis has to be told.
 const UNDECLARED = "protoc-gen-nanopb"
 const JOBS = 8
-const USAGE = "usage: aosp.xsh sync | build [--symbols] TARGET [MODULE...]"
-
-## Keep debug information, for finding a crash's source line. Such a build has its own output directory, because it shares no compiled file with a normal one.
-let symbols = "--symbols" in args
-let suffix = if symbols { "-symbols" } else { "" }
-let words = [word for word in args if word != "--symbols"]
+const USAGE = "usage: aosp.xsh sync | build TARGET [MODULE...]"
 
 let root = host.repository()?
 let lock = host.lock(root)?
@@ -107,7 +102,7 @@ proc apply_patches(target: registry.Target) {
   var applied: List[Str] = if record.exists() { json.read(record)?.require()? } else { [] }
   let wanted = [
     entry.path.read_text()?
-    for directory in [@target.patches, @if symbols { [] } else { ["lean"] }]
+    for directory in target.patches
     for entry in fs.children(fp"{root}/patches/{directory}")? |> sort-by .name
   ]
   return when applied == wanted
@@ -146,13 +141,13 @@ proc product_binds(target: registry.Target) -> Result[List[host.Bind], Error] {
 ## Build MODULES. Soong analyzes the product's packages, MODULES and what those need.
 ## `droid` stands for the product's packages. Without it Soong leaves every package that nothing else names out of the images, and reports no error.
 proc soong(target: registry.Target, modules: List[Str]) {
-  let out = fp"{cache}/out/{target.output}{suffix}"
+  let out = fp"{cache}/out/{target.output}"
   out.mkdir()
   fp"{tree}/out".mkdir()
   let devices = product_binds(target)?
   let environment: Map[Str] = {
     BUILD_DATETIME: lock.android.build_datetime,
-    CLANG_DEFAULT_DEBUG_LEVEL: if symbols { "debug_level_g" } else { "debug_level_0" },
+    CLANG_DEFAULT_DEBUG_LEVEL: if "lean" in target.patches { "debug_level_0" } else { "debug_level_1" },
     BUILD_NUMBER: lock.android.build_number,
     BUILD_USERNAME: "jfltespr",
     BUILD_HOSTNAME: "builder",
@@ -179,7 +174,7 @@ proc soong(target: registry.Target, modules: List[Str]) {
 
 ## Fails unless the phone's boot image has a ramdisk and the header its bootloader needs. Soong builds an image without them and reports success.
 proc check_boot_image(target: registry.Target, rules: layout.Layout) {
-  let out = host.Bind(source: fp"{cache}/out/{target.output}{suffix}", path: "/work/grapheneos/out", writable: false)
+  let out = host.Bind(source: fp"{cache}/out/{target.output}", path: "/work/grapheneos/out", writable: false)
   let argv = host.container_argv(
     container(false, {}, [out])?,
     [
@@ -198,17 +193,17 @@ proc check_boot_image(target: registry.Target, rules: layout.Layout) {
   guard "ramdisk size: 0\n" not in header else { fail "boot.img has no ramdisk" }
 }
 
-## One boot image for each display panel, in `phone/TARGET` in the cache, or `phone/TARGET-symbols`.
+## One boot image for each display panel, in `phone/TARGET` in the cache.
 proc pack_panels(target: registry.Target, panels: List[Str]) {
   guard let kernel = registry.kernel(target.kernel ?? "") else { fail f"{target.name} has no kernel" }
   let repository = host.Bind(source: root, path: "/repo", writable: false)
   let command = [
     "/bin/sh",
     "/repo/tools/phone/panels.sh",
-    f"/work/out/{target.output}{suffix}/target/product/{target.device}/boot.img",
-    f"/work/out/{target.output}{suffix}/host/linux-x86/bin",
+    f"/work/out/{target.output}/target/product/{target.device}/boot.img",
+    f"/work/out/{target.output}/host/linux-x86/bin",
     f"{registry.boot_directory(kernel, fp"/work/kernel/out-{kernel.board}")}",
-    f"/work/phone/{target.name}{suffix}",
+    f"/work/phone/{target.name}",
     @panels,
   ]
   host.logged(host.container_argv(container(false, {}, [repository])?, command), fp"{cache}/logs/{target.name}-panels.log")
@@ -218,9 +213,9 @@ proc build(target: registry.Target, modules: List[Str]) {
   apply_patches(target)
   soong(target, modules)
   # Ninja has these dependency files of the C and C++ compiler in its own database and is told to keep them anyway.
-  run find ${fp"{cache}/out/{target.output}{suffix}/soong/.intermediates"} -name "*.o.d" -delete
+  run find ${fp"{cache}/out/{target.output}/soong/.intermediates"} -name "*.o.d" -delete
   # Soong keeps two or three copies of every image and all their files here, 5 to 6 GB for each product. The finished images are in target/product; only assemble_emulator.sh takes a ramdisk from here.
-  let staging = fp"{cache}/out/{target.output}{suffix}/soong/.intermediates/build/soong/fsgen"
+  let staging = fp"{cache}/out/{target.output}/soong/.intermediates/build/soong/fsgen"
   if staging.exists()? { run find $staging -mindepth 1 -maxdepth 1 -name f"{target.product}_generated_*" ! -name "*_ramdisk_image" -exec rm -rf "{}" "+" }
   if let rules = layout.layout(target.name) {
     check_boot_image(target, rules)
@@ -229,7 +224,7 @@ proc build(target: registry.Target, modules: List[Str]) {
   print f"built {modules.join(" ")} for {target.name}"
 }
 
-if words.is_empty() {
+if args.is_empty() {
   eprint $USAGE
   exit 2
 }
@@ -239,13 +234,13 @@ if args == ["sync"] {
   exit 0
 }
 
-if words[0] == "build" and words.len() > 1 {
-  guard let target = registry.find(words[1]) else {
-    eprint f"unknown target {words[1]}; one of {registry.names()}"
+if args[0] == "build" and args.len() > 1 {
+  guard let target = registry.find(args[1]) else {
+    eprint f"unknown target {args[1]}; one of {registry.names()}"
     exit 2
   }
 
-  build(target, if words.len() > 2 { words[2..] } else { defaults(target) })
+  build(target, if args.len() > 2 { args[2..] } else { defaults(target) })
   exit 0
 }
 

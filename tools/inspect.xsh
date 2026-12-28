@@ -5,6 +5,7 @@ use layout
 use registry
 
 type Check = {name: Str, passed: Bool, detail: Str}
+type Symbols = {programs: Int, missing: List[Str]}
 
 let root = host.repository()?
 let cache = host.cache()?
@@ -20,6 +21,7 @@ proc unpack(target: registry.Target, rules: layout.Layout, board: Str, place: Pa
     cwd: "/work",
     network: false,
   )
+  let intermediates = f"/work/out/{target.output}/soong/.intermediates"
   let command = [
     "/bin/sh",
     "/repo/tools/inspect/unpack.sh",
@@ -28,6 +30,8 @@ proc unpack(target: registry.Target, rules: layout.Layout, board: Str, place: Pa
     if rules.panels.is_empty() { product } else { f"/work/phone/{target.name}" },
     f"/work/kernel/out-{board}",
     f"/work/inspect/{target.name}",
+    intermediates,
+    f"/work/phone/{target.name}/symbols",
   ]
   host.logged(host.budgeted(host.admits(), "jf-inspect", "4G", "90m", host.container_argv(box, command)), fp"{cache}/logs/{target.name}-inspect.log")
 }
@@ -225,6 +229,12 @@ proc services(place: Path) -> Result[Check, Error] {
   checked("services", wrong, f"{[key for {key, value: _} in programs].len()} on the vendor side, each with its program")
 }
 
+## Symbols for every native program, to read a crash log of exactly these images with. Once Soong's files are gone they cannot be made again.
+proc symbols(place: Path) -> Result[Check, Error] {
+  let report: Symbols = json.read(fp"{place}/symbols.json")?.require()?
+  checked("symbols", report.missing, f"kept for {report.programs} programs, the kernel included")
+}
+
 proc interfaces(place: Path) -> Result[Check, Error] {
   let text = fp"{place}/vintf".read_text()?.trim()
   checked("interfaces", if text.lines()[-1] == "COMPATIBLE" { [] } else { [text] }, "Android and the vendor side accept each other's interfaces")
@@ -252,6 +262,7 @@ cli main(name: Str) {
     features(place, target)?,
     libraries(place)?,
     services(place)?,
+    symbols(place)?,
     interfaces(place)?,
   ]
   for check in checks { print f"{if check.passed { "PASS" } else { "FAIL" }} {check.name}: {check.detail}" }

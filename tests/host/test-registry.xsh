@@ -1,4 +1,5 @@
 use host
+use layout
 use registry
 
 pure distinct(names: List[Str]) -> Bool {
@@ -33,6 +34,16 @@ test only_targets_of_one_processor_share_an_output_directory {
   }
 }
 
+test a_symbol_build_differs_only_in_its_debug_information {
+  for target in registry.all() {
+    guard let twin = registry.find(f"{target.name}-symbols") else { fail f"{target.name} has no symbol build" }
+    assert twin.output == f"{target.output}-symbols"
+    assert "lean" in target.patches and "lean" not in twin.patches
+    assert {...twin, name: target.name, output: target.output, patches: target.patches} == target
+    assert layout.layout(twin.name) == layout.layout(target.name)
+  }
+}
+
 test unknown_names_are_refused {
   assert registry.find("vince") == null
   assert registry.kernel("vince") == null
@@ -61,6 +72,6 @@ test armv7_workarounds_reach_only_armv7_targets {
 }
 
 test the_emulator_product_stays_unmodified {
-  let unmodified = [target.name for target in registry.all() if target.patches == ["build"]]
+  let unmodified = [target.name for target in registry.all() if target.patches == ["build", "lean"]]
   assert unmodified == ["virtual-x86_64"]
 }

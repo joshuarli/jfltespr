@@ -22,7 +22,7 @@ export type Kernel = {
 ## A screen, held upright.
 export type Screen = {width: Int, height: Int}
 
-## One Android product. DEVICE is its directory in `device/` and its name in Android's build output. PATCHES are directories in `patches/`, applied in this order. MODULES are host tools built with it. OUTPUT is its directory below `out` in the cache; targets compiled for the same processor share one, where Soong keeps each device's images apart. MODEL is the phone it may be written to. MEMORY, in MiB, and SCREEN, in pixels, are the least a real phone has, or what a virtual one is given.
+## One Android product. DEVICE is its directory in `device/` and its name in Android's build output. PATCHES are directories in `patches/`, applied in this order. `lean` leaves out debug information. MODULES are host tools built with it. OUTPUT is its directory below `out` in the cache; targets compiled for the same processor share one, where Soong keeps each device's images apart. MODEL is the phone it may be written to. MEMORY, in MiB, and SCREEN, in pixels, are the least a real phone has, or what a virtual one is given.
 export type Target = {
   name: Str,
   arch: Arch,
@@ -96,7 +96,7 @@ export pure all() -> List[Target] {
       product: "sdk_phone64_x86_64",
       device: "emu64x",
       kernel: null,
-      patches: ["build"],
+      patches: ["build", "lean"],
       modules: ["adb", "sgdisk"],
       output: "virtual-x86_64",
       packaging: .Emulator,
@@ -110,7 +110,7 @@ export pure all() -> List[Target] {
       product: "jfltespr_virt_arm",
       device: "virt_arm",
       kernel: "virt",
-      patches: ["build", "mainline", "product", "armv7"],
+      patches: ["build", "mainline", "product", "armv7", "lean"],
       modules: ["sgdisk"],
       output: "armv7",
       packaging: .Qemu,
@@ -124,7 +124,7 @@ export pure all() -> List[Target] {
       product: "jfltespr_virt_arm64",
       device: "virt_arm64",
       kernel: "virt-arm64",
-      patches: ["build", "mainline", "product"],
+      patches: ["build", "mainline", "product", "lean"],
       modules: ["sgdisk"],
       output: "arm64",
       packaging: .Qemu,
@@ -138,7 +138,7 @@ export pure all() -> List[Target] {
       product: "jfltespr_virt_arm64_webview",
       device: "virt_arm64_webview",
       kernel: "virt-arm64",
-      patches: ["build", "mainline", "product"],
+      patches: ["build", "mainline", "product", "lean"],
       modules: ["sgdisk"],
       output: "arm64",
       packaging: .Qemu,
@@ -152,7 +152,7 @@ export pure all() -> List[Target] {
       product: "jfltespr_phone",
       device: "jfltespr",
       kernel: "jfltespr",
-      patches: ["build", "mainline", "product", "armv7"],
+      patches: ["build", "mainline", "product", "armv7", "lean"],
       modules: [],
       output: "armv7",
       packaging: .BootImage,
@@ -166,7 +166,7 @@ export pure all() -> List[Target] {
       product: "whyred_phone",
       device: "whyred",
       kernel: "whyred",
-      patches: ["build", "mainline", "product"],
+      patches: ["build", "mainline", "product", "lean"],
       modules: [],
       output: "arm64",
       packaging: .BootImage,
@@ -180,7 +180,7 @@ export pure all() -> List[Target] {
       product: "whyred_phone_webview",
       device: "whyred_webview",
       kernel: "whyred",
-      patches: ["build", "mainline", "product"],
+      patches: ["build", "mainline", "product", "lean"],
       modules: [],
       output: "arm64",
       packaging: .BootImage,
@@ -196,9 +196,15 @@ export pure names() -> Str {
   [target.name for target in all()].join(", ")
 }
 
-## The target called NAME.
+## Ends the name of a target built with debug information, and that of its output directory: such a build shares no compiled file with a normal one.
+export const SYMBOLS = "-symbols"
+
+## The target called NAME. Every target has a second one, NAME-symbols, which keeps the debug information.
 export pure find(name: Str) -> Target? {
-  for target in all() { return target when target.name == name }
+  for target in all() {
+    return target when target.name == name
+    return {...target, name: name, output: f"{target.output}{SYMBOLS}", patches: [patch for patch in target.patches if patch != "lean"]} when f"{target.name}{SYMBOLS}" == name
+  }
   null
 }
 
