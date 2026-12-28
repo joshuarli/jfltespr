@@ -96,7 +96,7 @@ Known limits from the GT-I9505 reports, none checked here:
 
 The kernel needs firmware files from the phone at run time, for Wi-Fi (`brcmfmac4335` with its board settings) and the GPU. They are not in this repository.
 
-The boot partition holds 10,485,760 bytes. The kernel with its device tree takes 7,238,725 of them and the ramdisk 2,913,253, so 329,728 are left; the kernel has little room to grow unless the ramdisk shrinks. The build fails when the image is too large, has no ramdisk or carries the wrong load addresses. `tools/kernel/build.sh` also fails when the kernel, while unpacking itself, would reach the ramdisk that the bootloader put 32 MiB into memory; 1.6 MB are left.
+The boot partition holds 10,485,760 bytes. The kernel with its device tree takes 7,344,489 of them and the whole image 10,215,424, so 270,336 are left; the kernel has little room to grow unless the ramdisk shrinks. The build fails when the image is too large, has no ramdisk or carries the wrong load addresses. `tools/kernel/build.sh` also fails when the kernel, while unpacking itself, would reach the ramdisk that the bootloader put 32 MiB into memory; 1.5 MB are left.
 
 ## Hardware services
 

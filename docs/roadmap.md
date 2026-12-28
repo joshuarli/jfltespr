@@ -39,7 +39,7 @@ Add an ARM64 phone to the project without giving up the first one, and prove eve
 6. **Regression.** Done. `check-jfltespr`, `rehearse-jfltespr`, `boot-virtual-armv7` and `boot-virtual-x86_64` pass on images built from this tree. The rehearsal was the first run of the Galaxy S4's own images and found two faults that kept Android from starting; both are fixed. The x86-64 run found that its checks could no longer install the test app, which is fixed too.
 7. **Bring-up.** Open. With a phone and the owner's approval, follow the [bring-up procedure](compatibility/whyred.md), which starts with steps that write nothing to the phone. It also lists the questions only the phone can answer.
 8. **WebView variant.** Done. Google's sign-in needs a WebView, so the owner approved a labelled `whyred-webview` with GrapheneOS's own provider and no browser. Both variants pass the image checks and the rehearsal. Plain `whyred` stays without one and is the default.
-9. **Maintained kernels.** Open. Move both kernel sources to a long-term Linux series without merging them, and carry GrapheneOS's per-app SELinux restrictions. Every virtual target and rehearsal has to pass again first.
+9. **Maintained kernels.** Done. Both kernel sources are on Linux 7.3.11, a long-term release, and are still separate. Every kernel carries GrapheneOS's per-app SELinux restrictions. Android sets all of them for an app except the ban on executable memory, which software drawing needs. Every virtual target and rehearsal passes again.
 
 After these, the campaign below starts.
 
