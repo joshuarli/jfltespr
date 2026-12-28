@@ -219,6 +219,9 @@ proc build(target: registry.Target, modules: List[Str]) {
   soong(target, modules)
   # Ninja has these dependency files of the C and C++ compiler in its own database and is told to keep them anyway.
   run find ${fp"{cache}/out/{target.output}{suffix}/soong/.intermediates"} -name "*.o.d" -delete
+  # Soong keeps two or three copies of every image and all their files here, 5 to 6 GB for each product. The finished images are in target/product; only assemble_emulator.sh takes a ramdisk from here.
+  let staging = fp"{cache}/out/{target.output}{suffix}/soong/.intermediates/build/soong/fsgen"
+  if staging.exists()? { run find $staging -mindepth 1 -maxdepth 1 -name f"{target.product}_generated_*" ! -name "*_ramdisk_image" -exec rm -rf "{}" "+" }
   if let rules = layout.layout(target.name) {
     check_boot_image(target, rules)
     if ! rules.panels.is_empty() { pack_panels(target, rules.panels) }

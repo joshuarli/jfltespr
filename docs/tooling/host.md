@@ -42,6 +42,7 @@ The Android sources took 155 GB and now take 116 GB. `manifests/local.xml` leave
 - C and C++ are compiled without debug information, except the C library, whose unwind tables need line tables on 32-bit ARM (`patches/lean/0002`).
 - Rust is compiled without it too (`patches/lean/0001`).
 - The dependency files that Ninja has already read into its log are deleted after each build.
+- So are the copies of the finished images and their files that Soong keeps among its intermediate files, 5 to 6 GB for each product.
 
 Without them the first ARMv7 product and a fifth of the second took 76 GB. Once an architecture's images are built and checked, its `soong/` directory can be deleted. The images in `target/product` and the tools in `host` are all that the checks and boots need. The next build then compiles everything again.
 
