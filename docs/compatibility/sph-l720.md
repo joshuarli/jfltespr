@@ -8,7 +8,7 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 | --- | --- | --- |
 | Android 17 framework, 32-bit userspace | Shown on an emulated CPU | A full 32-bit product boots to the launcher on a QEMU Cortex-A15 with 2 GiB, with SELinux enforcing. Settings, networking and the app lifecycle work. It needs the patches below. |
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
-| Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 7.2, the base of the mainline Galaxy S4 work, runs it with five small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
+| Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 7.3 with the mainline Galaxy S4 work runs it with a few kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
 | A kernel and images for this phone | Kernel built, never run. Images run on emulated hardware | The same tree has drivers for the display, touchscreen, Wi-Fi, audio and charging, reported working on the GT-I9505. It builds with an SPH-L720 device tree, and Android's images for the phone fit its partitions. Those images, unmodified, reach the home screen on the virtual phone's kernel at 2 GiB and pass every check there except the network, for which they have only Wi-Fi. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
 | Current Google Play packages on ARMv7 | Reach Google's servers; sign-in needs another Play services build | On an emulated phone with a network, Google's check-in server accepted the phone, and the Play Store opened its sign-in page. The only phone build of Play services at hand lacks a part that Android 15 and later need, so sign-in stops before asking for an account. That cause is inferred from the logs. |
@@ -26,14 +26,15 @@ GrapheneOS supports only 64-bit devices, and it shows in the places where a 32-b
 | Shared memory uses the ashmem driver, which mainline Linux lacks | The product sets `sys.use_memfd` |
 | Apps cannot allocate display buffers | `patches/kernel/common/0001`, which Android's own kernels carry too |
 | The virtual display refuses every composed frame, because SurfaceFlinger draws RGBA and the driver takes only BGRA | `patches/kernel/common/0002`, which Android's own kernels carry too |
-| `netd` aborts because BPF programs cannot store per-socket data: in Linux 7.2, unlike 6.18, that storage uses an allocator that refuses processors without a double-width compare-and-swap | `patches/kernel/apq8064/0001` lets it refuse only inside non-maskable interrupts, the one case it guards against |
+| `netd` aborts because BPF programs cannot store per-socket data: in Linux 7.2 and 7.3, unlike 6.18, that storage uses an allocator that refuses processors without a double-width compare-and-swap | `patches/kernel/apq8064/0001` lets it refuse only inside non-maskable interrupts, the one case it guards against |
 | Android cannot put apps in its foreground and background processor groups, so all compete equally | `patches/kernel/common/0003`, which Android's own kernels carry too |
-| The kernel panics after about half an hour, when an app asks for the state of a display fence that is just being signalled | `patches/kernel/common/0004` lets the assertion there accept a finished fence |
+| `netd` aborts and the phone restarts, because this Android release offers its network programs for Linux 7.3 only to later releases | `patches/mainline/0002` offers them to this one |
+| With GrapheneOS's restrictions in the kernel, every system app that draws crashes: SwiftShader has to make memory executable | `patches/product/0006` lifts that one restriction while SwiftShader draws |
 | The image check knows no kernel newer than 6.18 | `patches/mainline/0001` skips the kernel part of that check |
 
 The other patches in `patches/product` come from the minimal product, not from the processor. GrapheneOS's setup wizard assumes a backup app (`0003`) and a fingerprint or face sensor (`0004`), and it treats skipping the screen lock as going back (`0005`). `0002` hides the wallpaper entry when no picker is installed.
 
-The kernel patches and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The BPF storage patch is needed on every 32-bit ARM phone. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, so pictures taken from QEMU have wrong colors and Android's own screenshots do not.
+The kernel patches, the two for Linux 7.3 and SwiftShader, and `sys.use_memfd` follow from using mainline Linux, not from 32-bit. The BPF storage patch is needed on every 32-bit ARM phone. The buffer patch matters for a display without 3D acceleration, and the RGBA patch only for QEMU's. The virtual display shows red and blue swapped, so pictures taken from QEMU have wrong colors and Android's own screenshots do not.
 
 ## Kernel gates in the network BPF loader
 
@@ -50,15 +51,15 @@ The kernel patches and `sys.use_memfd` follow from using mainline Linux, not fro
 
 These are support-policy checks. The comments beside them name real problems: a weak 32-bit BPF JIT, and ABI layout faults that concern 32-bit userspace on 64-bit kernels or x86. Removing the checks is an architecture patch that leaves the project outside what upstream tests.
 
-Linux 5.15 needs one check removed, but 5.15 and 5.10 both reached end of life upstream on 2026-12-01. Newer kernels need four or five removed. This repository locks a commit of Linux 7.2, because the Galaxy S4 drivers are written against it; the checks treat it like 6.18.
+Linux 5.15 needs one check removed, but 5.15 and 5.10 both reached end of life upstream on 2026-12-01. Newer kernels need four or five removed. This repository uses Linux 7.3, the long-term series closest to the 7.2 that the Galaxy S4 drivers are written against; the checks treat it like 6.18.
 
-GrapheneOS also expects its own SELinux kernel flags (`SELinuxFlags.kernelSupportsSELinuxFlags()`). Without them, its restrictions on dynamic code loading and ptrace do not work. A mainline kernel lacks that patch set.
+GrapheneOS also expects its own SELinux kernel flags (`SELinuxFlags.kernelSupportsSELinuxFlags()`). Without them, its restrictions on dynamic code loading and ptrace do not work. `patches/kernel/common/0004` carries them from GrapheneOS's 6.18 kernel.
 
 ### What happens without the checks
 
-The loader also rejects any program that the kernel could not compile to machine code. The 32-bit Arm JIT, in Linux 6.18 and 7.2 alike, has no support for atomic operations or function references, and Android's traffic accounting, tethering and IPv4-over-IPv6 programs use them.
+The loader also rejects any program that the kernel could not compile to machine code. The 32-bit Arm JIT, in Linux 6.18, 7.2 and 7.3 alike, has no support for atomic operations or function references, and Android's traffic accounting, tethering and IPv4-over-IPv6 programs use them.
 
-`make bpf-virtual-armv7` compiles Android's programs with the locked compiler and loads each one on the Linux 7.2 guest. Linux 6.18 gave the same counts:
+`make bpf-virtual-armv7` compiles Android's programs with the locked compiler and loads each one on the virtual phone's kernel. Linux 6.18, 7.2 and 7.3 gave the same counts:
 
 | Objects | Programs | JIT only | JIT with interpreter |
 | --- | --- | --- | --- |
@@ -76,13 +77,13 @@ Interpreted accounting costs CPU time on every packet; how much has not been mea
 Compared with the 260 entries of the newest populated base fragment, `kernel/configs/b/android-6.12` (the 6.18 fragments are empty at this tag):
 
 - **`lineageos_jf_defconfig`, Linux 3.4.113:** 150 match. The gaps that no configuration can close include `BPF_SYSCALL`, `CGROUP_BPF`, `NET_CLS_BPF`, `ANDROID_BINDERFS`, `PSI`, `FS_VERITY`, `SYNC_FILE`, `XFRM_INTERFACE` and `USB_CONFIGFS`.
-- **`kernel/android.config` and `kernel/android-arm.config`, Linux 7.2:** carry every entry that applies to an ARMv7 machine; the board files add drivers. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
+- **`kernel/android.config` and `kernel/android-arm.config`, Linux 7.3:** carry every entry that applies to an ARMv7 machine; the board files add drivers. Android-only out-of-tree options (`UID_SYS_STATS`, `CPU_FREQ_TIMES`, `NETFILTER_XT_MATCH_QUOTA2`, `DM_DEFAULT_KEY`) do not exist in mainline. Beyond that fragment, booting Android also needed `DM_VERITY_FEC`, `CPUSETS_V1`, `BLK_CGROUP`, `BOOT_CONFIG` and `ZRAM_BACKEND_LZ4`.
 
 The virtual kernel boots under QEMU as `armv7l` with 32-bit userspace. The probe in `tests/kernel/probe_init.c` passes for binder protocol 8, hwbinder, binderfs, SELinux, bpffs, BPF maps, cgroup v2, seccomp filters, PSI, memfd sealing, userfaultfd and pidfd.
 
 ## Mainline support for the phone
 
-Linux master has no Galaxy S4 device tree. The locked tree, `apq8064-mainline/linux`, does. Its testers report the display at 60 Hz, touch, GPU, Wi-Fi, audio, charging, USB, keys and frequency scaling working on the GT-I9505, the closest sibling. Nobody has reported an SPH-L720.
+Linux master has no Galaxy S4 device tree. `apq8064-mainline/linux`, whose changes the locked kernel carries, does. Its testers report the display at 60 Hz, touch, GPU, Wi-Fi, audio, charging, USB, keys and frequency scaling working on the GT-I9505, the closest sibling. Nobody has reported an SPH-L720.
 
 Samsung's Linux 3.4 release has board files for both phones. Their pin assignments are the same, apart from two I2C lines to the infrared chip on early board revisions and the way the earpiece bias is discharged. So `kernel/qcom-apq8064-samsung-jfltespr.dts` starts from the GT-I9505 tree, removes the camera, flash and Bluetooth, and loads the infrared chip's firmware that Samsung uses for the L720.
 

@@ -118,6 +118,8 @@ On the SPH-L720, Android's logical partitions live inside the `system` partition
 
 `tools/registry.xsh` lists every target and kernel with its architecture, sources, patches and artifacts; the builds, checks and tasks read it. `tools/kernel.xsh --board=BOARD` builds one kernel. `kernel/android.config` holds what Android needs everywhere, `android-arm.config` and `android-arm64.config` what it needs on one architecture, `virtio.config` the virtual hardware, and one file per board the rest. The build fails when the kernel drops a requested option. ARM64 kernels are compiled with the Android tree's own Clang. Each build leaves `receipt.json` beside its output, with the hashes of the source, patches, options and images.
 
+Both phones' kernels are Linux 7.3, a long-term series, with one community's changes for a family of phones merged in. The lock names the release, the community's commit and the release that commit started from. `tools/kernel.xsh` merges the two and compares the result with the locked tree hash. Where both changed the same lines the release wins, and a patch beside it in `patches/kernel` restores what the phone needs. To move to a newer release, change its commit in `.kernels`, run the kernel build, put the tree hash it reports into the lock after reviewing the merge, and rerun the probes and a boot. The two phones keep separate trees, because the communities change the same files.
+
 The kernels with every driver built in ship no module. By default the kernel build signs modules with a key it makes up, whose certificate ends up in the image and changes it every time. `builtin.config` leaves the key out and enforces signatures, so no module can be loaded and a clean build gives the same bytes.
 
 ## A phone with a network
@@ -133,5 +135,6 @@ The screen is on a VNC socket, and the command prints how to reach it over SSH. 
 ## Trust
 
 - The manifest tag is checked against the keys published at grapheneos.org, which were first fetched over TLS.
-- The kernel sources are git commits named by hash in the lock: the mainline trees carrying the Galaxy S4 and the SDM660 work, and Samsung's own release for the S4's boards. Neither publishes signatures.
+- The kernel releases are commits of kernel.org's stable tree, named by hash in the lock. The signatures on their tags were checked by hand against the maintainers' keys; the build compares hashes only.
+- The changes merged into them, from the communities carrying the Galaxy S4 and the SDM660 work, and Samsung's own release for the S4's boards are git commits named by hash too. None of these publishes signatures.
 - Containers are pinned by base digest and by package snapshot or version.

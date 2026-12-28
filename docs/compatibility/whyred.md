@@ -19,7 +19,7 @@ The names `Redmi Note 5` and `Redmi Note 5 Plus` also belong to another phone, `
 
 ## Choices
 
-**Kernel.** Linux 7.2.15 with the SDM660 community's changes, the version postmarketOS moved to in November 2026. Its predecessor 7.0.14 knows only the Tianma panel. Donor projects report both starting on the phone. Neither series gets fixes from kernel.org any longer; the current stable one is 7.3.
+**Kernel.** Linux 7.3.11 with the changes from the SDM660 community's 7.3.6 branch. 7.3 is a long-term series, which kernel.org plans to maintain until October 2028. Donor projects report the community's 7.0.14 and 7.2.15 starting on the phone; nobody has reported 7.3 there. The older long-term 6.18 was not chosen because the community's branch for it has neither display panel.
 
 **One kernel image for each panel.** The bootloader hands over the only device tree it finds after the kernel and cannot tell the panels apart, so there are two boot images. The wrong one leaves the screen dark and does no other harm that is known.
 
@@ -46,7 +46,8 @@ The images have GrapheneOS's app sandbox and its unprivileged Google Play. They 
 | Verified boot | The bootloader stays unlocked, and images are signed with public test keys |
 | Hardware-backed keys and lock screen attempts | Software only. The phone's secure firmware is out of support |
 | Encryption of file system metadata | Mainline Linux has no `dm-default-key`. File contents and names are encrypted |
-| GrapheneOS's kernel, and its per-app SELinux switches such as for native debugging | The kernel is mainline Linux with the SDM660 community's changes |
+| GrapheneOS's kernel | The kernel is mainline Linux with the SDM660 community's changes and GrapheneOS's per-app SELinux restrictions |
+| The restriction on executable memory, for apps outside an isolated process | SwiftShader needs such memory in every app that draws. The other restrictions hold, and this one returns when a driver for the graphics processor replaces SwiftShader |
 | Current firmware for the modem, Wi-Fi and boot chain | Xiaomi's last release is all there is |
 
 ## Never do

@@ -15,4 +15,3 @@ Evidence so far is host and virtual only. Physical work waits for the phones and
 - **Board, on the phone:** everything in `device/jfltespr` and its kernel is built but never run. First boot has to answer: does Samsung's bootloader start this kernel without lk2nd, do the display, touch and Wi-Fi drivers work on the L720's revision, and which firmware files does it need from the phone. Test without writing to the phone's partitions where the bootloader allows it.
 - **Board, hardware services:** the phone products have none for sensors, lights, vibration and temperature. Add them once the kernel side is known to work.
 - **Board, sound:** both phones discard sound until someone writes the mixer settings that connect speaker and headphones, which takes the phone.
-- **Kernel, hardening:** carry GrapheneOS's per-app SELinux switches in the mainline kernels, or record why not. Without them its restrictions on dynamic code loading and debugging do nothing.
