@@ -41,7 +41,7 @@ Add an ARM64 phone to the project without giving up the first one, and prove eve
 8. **WebView variant.** Done. Google's sign-in needs a WebView, so the owner approved a labelled `whyred-webview` with GrapheneOS's own provider and no browser. Both variants pass the image checks and the rehearsal. Plain `whyred` stays without one and is the default.
 9. **Maintained kernels.** Open. Move both kernel sources to a long-term Linux series without merging them, and carry GrapheneOS's per-app SELinux restrictions. Every virtual target and rehearsal has to pass again first.
 
-After these, a campaign of its own removes the system modules of excluded features and what depends on them in the framework, for every phone. It is described in [TODO.md](../TODO.md), uses `virtual-arm64` for quick checks, and must not break sandboxed Google Play.
+After these, the campaign below starts.
 
 **Needs environment**
 
@@ -59,3 +59,36 @@ After these, a campaign of its own removes the system modules of excluded featur
 | Patches to Linux | 104 lines | none | 44 lines, for its kernel source | none |
 
 `whyred` needs more of its own because its Wi-Fi depends on the modem's processor, and because every firmware file is listed with its origin. Some things exist twice on purpose. There are two kernel sources, because each phone's drivers are maintained by a different community, and no merged tree. Each board has its own mount table, boot image header and partition sizes, because these describe the phone and must not follow the other one's.
+
+## Fewer system modules
+
+Remove the modules of excluded features from every product, one at a time. They take 124 MB of the 1,348 MB `system` image of `whyred`. It starts when `feat/kernel-lts` is merged.
+
+**Rules**
+
+- `virtual-arm64` is the quick check, on a Mac. Each removal has to pass its boot checks before the next one starts.
+- Sandboxed Google Play has to reach the same point as before: the store's sign-in button on the default product, and Google's sign-in page on `virtual-arm64-webview`.
+- `build.version.extensions.*` must not change. Android's `derive_sdk` calculates these versions from the modules it finds, and apps read them to decide what they may call.
+- A removal that needs a large patch to the framework is not worth it. Then only the module's apps and services go.
+
+**Status:** not started. What the sources say:
+
+| Module | MB | Counts for the SDK extension versions | How the system starts it |
+| --- | --- | --- | --- |
+| `npumanager` | 6.6 | No | Only with a feature this product lacks. `RELEASE_NPUMANAGER_MODULE` leaves the module out |
+| `devicelock` | 6.3 | No | Only with a feature |
+| `uwb` | 6.3 | No | Only with a feature |
+| `nfcservices` | 11.6 | No | Apps link its classes |
+| `telephonycore` | 5.9 | No | About 590 files of the framework, Settings and SystemUI use telephony classes |
+| `bt` | 29.4 | No | Only with a feature, but about 490 files use Bluetooth classes |
+| `adservices` | 22.9 | Yes, Android 13 | Always |
+| `ondevicepersonalization` | 17.4 | Yes, Android 13 | Unless `ro.system_settings.service.odp_enabled` is false |
+| `healthfitness` | 18.1 | Yes, Android 14 | Always |
+
+**Sequence**
+
+1. Record the extension versions in the boot checks, so that a change fails them.
+2. Leave out `npumanager`, `devicelock` and `uwb`. Besides the package lists, each has an entry in `default_art_config.mk` and a call in `SystemServiceRegistry`.
+3. For the three modules that count, keep the module with its classes and version, and remove its apps and services.
+4. For `bt`, `nfcservices` and `telephonycore`, do the same: apps such as Play services link their classes, so the classes stay.
+5. Build and check all other targets again.
