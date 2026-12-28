@@ -9,7 +9,8 @@ shift 2
 for directory in $KERNEL_PATCHES; do
     for change in "$repository/patches/kernel/$directory"/*.patch; do
         [ -e "$change" ] || continue
-        patch -p1 -R -s -f --dry-run < "$change" > /dev/null || patch -p1 -N < "$change"
+        # With the usual tolerance for changed context, a patch can seem applied where it is not.
+        patch -p1 -F0 -R -s -f --dry-run < "$change" > /dev/null || patch -p1 -F0 -N < "$change"
     done
 done
 mkdir -p "$KBUILD_OUTPUT"
