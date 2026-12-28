@@ -20,7 +20,7 @@ type Artifact = {name: Str, bytes: Int, sha256: Str}
 type Receipt = {
   board: Str,
   version: Str,
-  commit: Str,
+  tree: Str,
   clang: Str?,
   patches: List[Patch],
   fragments: List[Patch],
@@ -39,7 +39,7 @@ proc receipt(kernel: registry.Kernel, source: host.Kernel, out: Path) {
   let record = Receipt(
     board: kernel.board,
     version: source.version,
-    commit: source.commit,
+    tree: source.tree,
     clang: if kernel.arch == .Arm { null } else { lock.android.clang },
     patches: [
       Patch(name: f"{directory}/{entry.name}", sha256: digest(entry.path)?)
@@ -67,7 +67,7 @@ cli main(board = "virt") {
 
   let source = lock.kernels[kernel.source]
   let tree = f"linux-{kernel.source}"
-  host.checked_out(source.url, source.commit, fp"{work}/{tree}")
+  host.merged(source, fp"{work}/{tree}")
   var binds = [
     host.Bind(source: work, path: "/work", writable: true),
     host.Bind(source: root, path: "/repo", writable: false),
@@ -101,7 +101,7 @@ cli main(board = "virt") {
   let box = host.Container(rootfs: fp"{cache}/rootfs", binds:, environment:, cwd: f"/work/{tree}", network: false)
   let command = ["/bin/sh", "/repo/tools/kernel/build.sh", board, "/repo", @kernel.goals]
   host.logged(
-    host.budgeted(host.admits(), "jf-kernel", "6G", "90m", host.container_argv(box, command)),
+    host.budgeted(host.admits(), "jf-kernel", "12G", "90m", host.container_argv(box, command)),
     fp"{cache}/logs/kernel-{board}.log",
   )
   receipt(kernel, source, fp"{work}/out-{board}")

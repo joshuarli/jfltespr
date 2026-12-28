@@ -14,8 +14,11 @@ type Android = {
   build_datetime: Str,
 }
 
-## One pinned kernel source.
-export type Kernel = {version: Str, url: Str, commit: Str, build_timestamp: Str}
+## The work of one phone community on the kernel: what changed between BASE, a release in the stable tree, and COMMIT.
+export type Changes = {url: Str, commit: Str, base: Str}
+
+## One pinned kernel source: COMMIT of the stable tree with the changes for a family of phones merged in, which gives TREE.
+export type Kernel = {version: Str, url: Str, commit: Str, changes: Changes, tree: Str, build_timestamp: Str}
 
 type Archive = {url: Str, sha256: Str}
 
@@ -57,6 +60,28 @@ export proc checked_out(url: Str, commit: Str, dest: Path) [fs, process, error] 
   run git init --quiet $partial
   run git -C $partial fetch --quiet --depth=1 $url $commit
   run git -C $partial checkout --quiet --detach FETCH_HEAD
+  run rm -rf -- $dest
+  run mv $partial $dest
+}
+
+## Merge the changes of KERNEL into its stable release as DEST. Where both changed the same lines the release wins, and a patch in `patches/kernel` makes up for it. Does nothing when DEST holds the locked tree already, so changes made on top of it stay.
+export proc merged(kernel: Kernel, dest: Path) [fs, process, error] -> Result[Unit, Error] {
+  if dest.exists() {
+    let held = run.text git -C $dest rev-parse "HEAD^{tree}"
+    return when held.trim() == kernel.tree
+  }
+
+  let {commit, changes} = kernel
+  let partial = fp"{dest}.partial"
+  run rm -rf -- $partial
+  run git init --quiet $partial
+  run git -C $partial fetch --quiet --depth=1 ${kernel.url} $commit ${changes.base}
+  run git -C $partial fetch --quiet --depth=1 ${changes.url} ${changes.commit}
+  let merge = run.text git -C $partial merge-tree --write-tree --no-messages -X ours --merge-base=${changes.base} $commit ${changes.commit}
+  let tree = merge.trim()
+  guard tree == kernel.tree else { fail f"{changes.url} merged into {kernel.version} gives the tree {tree}, not the locked one" }
+  let head = run.text git -C $partial -c user.name=jfltespr -c user.email=jfltespr commit-tree $tree -m ${kernel.version}
+  run git -C $partial checkout --quiet --detach ${head.trim()}
   run rm -rf -- $dest
   run mv $partial $dest
 }

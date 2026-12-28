@@ -58,6 +58,34 @@ test a_checkout_follows_the_commit_and_keeps_local_changes { |ctx|
   assert ! fp"{dest}.partial".exists()?
 }
 
+test a_community_kernel_is_its_changes_merged_into_a_release { |ctx|
+  let place = test.temp_dir(ctx)?
+  let release = place / "release"
+  let community = place / "community"
+  let dest = place / "dest"
+  run git init --quiet $release
+  let base = committed(release, "base")?
+  run git clone --quiet $release $community
+  fp"{community}/driver".write("driver")
+  run git -C $community add driver
+  let changed = committed(community, "community")?
+  let commit = committed(release, "release")?
+  let changes = host.Changes(url: f"file://{community}", commit: changed, base:)
+  let unlocked = host.Kernel(version: "1", url: f"file://{release}", commit:, changes:, tree: "0", build_timestamp: "@0")
+  assert host.merged(unlocked, dest) is Err(_)
+  assert ! dest.exists()?
+  run git -C $community fetch --quiet origin $commit
+  run git -C $community -c user.name=test -c user.email=test merge --quiet -X theirs -m both FETCH_HEAD
+  let tree = run.text git -C $community rev-parse "HEAD^{tree}"
+  let kernel = host.Kernel(version: "1", url: f"file://{release}", commit:, changes:, tree: tree.trim(), build_timestamp: "@0")
+  host.merged(kernel, dest)?
+  assert fp"{dest}/file".read_text()? == "release"
+  assert fp"{dest}/driver".read_text()? == "driver"
+  fp"{dest}/driver".write("patched")
+  host.merged(kernel, dest)?
+  assert fp"{dest}/driver".read_text()? == "patched"
+}
+
 test a_networked_container_gets_only_the_resolver_file {
   let argv = host.container_argv(box(true), ["true"])
   assert ! ("--unshare-net" in argv)

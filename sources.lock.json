@@ -13,16 +13,28 @@
   },
   "kernels": {
     "apq8064": {
-      "version": "7.2.0",
-      "url": "https://github.com/apq8064-mainline/linux",
-      "commit": "3faa6e7228a2cece06236a16a1999141c1df809a",
-      "build_timestamp": "@1797984000"
+      "version": "7.3.11",
+      "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
+      "commit": "5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f",
+      "changes": {
+        "url": "https://github.com/apq8064-mainline/linux",
+        "commit": "3faa6e7228a2cece06236a16a1999141c1df809a",
+        "base": "8d3ae59288f1e7d58d76558a6ee96d533bc5019f"
+      },
+      "tree": "5b324fe44548d3150328cffea932c95b99f080dd",
+      "build_timestamp": "@1798019148"
     },
     "sdm660": {
-      "version": "7.2.15",
-      "url": "https://github.com/sdm660-mainline/linux",
-      "commit": "1bb1c3071574704f29e336a2a78f406a14ad9d12",
-      "build_timestamp": "@1797984000"
+      "version": "7.3.11",
+      "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
+      "commit": "5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f",
+      "changes": {
+        "url": "https://github.com/sdm660-mainline/linux",
+        "commit": "7a8151b7c7362bb459745fae29102bbeb16bc9d9",
+        "base": "1a0388846138eda9f6eb4258ff227a223afc2f52"
+      },
+      "tree": "3c6cd36182f49cc4ca7ece3367513b787c4078d8",
+      "build_timestamp": "@1798019148"
     }
   },
   "graalvm": {
