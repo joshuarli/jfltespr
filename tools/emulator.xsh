@@ -28,6 +28,7 @@ cli main(memory = 2048, cores = 4, boots = 3, seconds = 300) {
       HOME: "/run/home",
       LANG: "C.UTF-8",
       LD_LIBRARY_PATH: f"{prebuilt}/lib64:{prebuilt}/lib64/qt/lib",
+      JFLTESPR_CACHE: "/work",
       XSH_MODULE_PATH: "/mnt",
       ANDROID_BUILD_TOP: tree,
       ANDROID_PRODUCT_OUT: "/run/image",
