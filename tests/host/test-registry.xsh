@@ -19,6 +19,14 @@ test every_target_names_real_sources { |ctx|
   }
 }
 
+test every_patch_is_well_formed { |ctx|
+  let patches = ctx.file.parent().parent().parent() / "patches"
+  for entry in fs.walk(patches, gitignore: false)? |> where .kind == "file" {
+    let read = run.status git apply --numstat $entry.path
+    assert read.ok, f"git cannot read {entry.path}"
+  }
+}
+
 test targets_do_not_share_names_products_or_images {
   assert distinct([target.name for target in registry.all()])
   assert distinct([target.product for target in registry.all()])

@@ -5,7 +5,7 @@ xz it ships has no Arm filter and reports corrupt data. The image grows by 6%.
 
 --- a/scripts/xz_wrap.sh
 +++ b/scripts/xz_wrap.sh
-@@ -47,10 +47,8 @@ case $SRCARCH in
+@@ -47,9 +47,7 @@ case $SRCARCH in
  	arm)
  		if is_enabled CONFIG_THUMB2_KERNEL; then
  			ALIGN=2
