@@ -1,4 +1,6 @@
 # The parts of a real phone's board that do not depend on its processor or bootloader.
+# The phones have no A/B slots. Unless a board says so, the build names logical partitions for them.
+AB_OTA_UPDATER := false
 TARGET_NO_RECOVERY := true
 
 include build/make/target/board/BoardConfigMainlineCommon.mk

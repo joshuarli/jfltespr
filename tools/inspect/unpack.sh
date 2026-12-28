@@ -23,6 +23,10 @@ for partition in system_ext product; do
     [ -e "$root/$partition" ] || ln -s "system/system/$partition" "$root/$partition"
 done
 
+if [ -e "$product/super.img" ]; then
+    python3 "$here/logical.py" "$product/super.img" > "$dest/logical"
+fi
+
 apexd_host --tool_path "$(dirname "$2")" --apex_path "$dest/apex" --system_path "$root/system/system" --system_ext_path "$root/system_ext" \
     --product_path "$root/product" --vendor_path "$root/vendor"
 checkvintf --check-compat --dirmap "/system:$root/system/system" --dirmap "/system_ext:$root/system_ext" \

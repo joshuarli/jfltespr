@@ -92,6 +92,19 @@ proc partitions(place: Path, rules: layout.Layout) -> Result[Check, Error] {
   checked("partitions", wrong, right.join(", "))
 }
 
+## The logical partitions that the boot image PARTS mounts at the first stage, against those the super image holds.
+proc logical(place: Path, parts: Path, rules: layout.Layout) -> Result[Check, Error] {
+  let names = fp"{place}/logical"
+  let held = if names.exists()? { names.read_lines()? } else { [] }
+  let mounted = [
+    line.fields()[0]
+    for line in fp"{parts}/files/system/etc/fstab.{rules.hardware}".read_lines()?
+    if line.fields().len() > 4 and "logical" in line.fields()[4].split(",")
+  ]
+  let wrong = [f"{name} is mounted and not in the super image, which has {held.join(", ")}" for name in mounted if name not in held]
+  checked(f"{parts.name()}: logical partitions", wrong, f"{mounted.len()} mounted, all in the super image")
+}
+
 ## Every file below a `firmware` directory, against the manifest. Any other firmware in the images came from somewhere unrecorded.
 proc firmware(place: Path, target: registry.Target) -> Result[Check, Error] {
   let manifest = layout.firmware(root, target.device)?
@@ -217,7 +230,10 @@ cli main(name: Str) {
   let images = fs.children(fp"{place}/boot")? |> sort-by .name
   let expected = if rules.panels.is_empty() { 1 } else { rules.panels.len() }
   if images.len() != expected { checks += [Check(name: "boot images", passed: false, detail: f"{images.len()}, not {expected}")] }
-  for image in images { checks += boot_image(image.path, rules, image.name.split("-")[-1])? }
+  for image in images {
+    checks += boot_image(image.path, rules, image.name.split("-")[-1])?
+    checks += [logical(place, image.path, rules)?]
+  }
   checks += [
     partitions(place, rules)?,
     firmware(place, target)?,

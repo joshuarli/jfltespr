@@ -37,12 +37,16 @@ proc picture(name: Str) -> Result[Int, Error] {
 
 ## Whether the virtual display follows Android. An Android screenshot cannot tell: it is taken before the composer hands the frame to the kernel.
 proc check_display() {
-  let home = picture("display-home")?
+  # Any phone may be photographed before it has drawn: a slow one shows a home screen that is still black.
+  var home = picture("display-home")?
+  for _ in range(0, 12) {
+    break when home >= 16
+    home = picture("display-home")?
+  }
   let _ = android.shell(device, "am start -W -a android.settings.SETTINGS")
   var settings = picture("display-settings")?
-  # A fast phone may be photographed before the app has drawn.
-  for _ in range(0, 5) {
-    break when ! (run.status cmp -s fp"{place}/display-home.ppm" fp"{place}/display-settings.ppm").ok
+  for _ in range(0, 12) {
+    break when settings >= 16 and ! (run.status cmp -s fp"{place}/display-home.ppm" fp"{place}/display-settings.ppm").ok
     settings = picture("display-settings")?
   }
   let same = run.status cmp -s fp"{place}/display-home.ppm" fp"{place}/display-settings.ppm"

@@ -1,7 +1,6 @@
 # The vendor side of a real phone on a mainline kernel: only services that use standard kernel interfaces.
 # A product adds its kernel image, its fstab and what its board alone needs.
 PRODUCT_SHIPPING_API_LEVEL := 37
-PRODUCT_CHARACTERISTICS := nosdcard
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_vendor.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/languages_full.mk)
