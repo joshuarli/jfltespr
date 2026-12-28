@@ -1,8 +1,9 @@
 """Keep the symbols of a phone's images: the unstripped file of every native program in them, found by its build ID.
 
-Usage: symbols.py UNPACKED INTERMEDIATES KERNEL_OUT KEPT
+Usage: symbols.py UNPACKED INTERMEDIATES CLANG KERNEL_OUT KEPT
 
 UNPACKED is what unpack.sh leaves. INTERMEDIATES is Soong's directory; without it only files already in KEPT count.
+CLANG is the compiler's directory, which holds the runtime libraries that Soong takes from there and only strips.
 KEPT gets .build-id/XX/REST.debug, where llvm-symbolizer and debuggers look. UNPACKED/symbols.json says what is missing.
 """
 
@@ -78,15 +79,17 @@ def programs(unpacked: Path) -> Iterator[tuple[str, str]]:
                     yield name, identity
 
 
-def unstripped(intermediates: Path) -> list[Path]:
-    """Every program Soong linked and has not stripped yet."""
-    return [
+def unstripped(intermediates: Path, clang: Path) -> list[Path]:
+    """Every program Soong linked and has not stripped yet, and the compiler's libraries for Android."""
+    linked = [
         Path(directory, name)
         for directory, _, names in os.walk(intermediates)
         if Path(directory).name == "unstripped"
         for name in names
         if not name.endswith(".rsp")
     ]
+    delivered = [*clang.glob("android_libc++/**/*.so"), *clang.glob("lib/clang/*/lib/linux/*-android.so")]
+    return linked + delivered
 
 
 def keep(source: Path, identity: str, kept: Path) -> None:
@@ -96,7 +99,10 @@ def keep(source: Path, identity: str, kept: Path) -> None:
         return
     place.parent.mkdir(parents=True, exist_ok=True)
     partial = place.with_suffix(".partial")
-    shutil.copyfile(source, partial)
+    with source.open("rb") as whole, partial.open("wb") as copy:
+        shutil.copyfileobj(whole, copy)
+        copy.flush()
+        os.fsync(copy.fileno())
     partial.rename(place)
 
 
@@ -110,7 +116,7 @@ def same_kernel(boot: Path, out: Path) -> bool:
 
 def main() -> None:
     """Collect the symbols and report what has none."""
-    unpacked, intermediates, kernel, kept = map(Path, sys.argv[1:])
+    unpacked, intermediates, clang, kernel, kept = map(Path, sys.argv[1:])
     wanted: dict[str, str] = {}
     missing: list[str] = []
     for name, identity in programs(unpacked):
@@ -119,7 +125,7 @@ def main() -> None:
         else:
             missing.append(f"{name} has no build ID")
 
-    for path in unstripped(intermediates):
+    for path in unstripped(intermediates, clang):
         identity = build_id(path.open("rb"))
         if identity in wanted:
             keep(path, identity, kept)

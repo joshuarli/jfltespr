@@ -9,6 +9,7 @@ type Symbols = {programs: Int, missing: List[Str]}
 
 let root = host.repository()?
 let cache = host.cache()?
+let clang = host.lock(root)?.android.clang
 
 proc unpack(target: registry.Target, rules: layout.Layout, board: Str, place: Path) {
   run rm -rf -- $place
@@ -31,6 +32,7 @@ proc unpack(target: registry.Target, rules: layout.Layout, board: Str, place: Pa
     f"/work/kernel/out-{board}",
     f"/work/inspect/{target.name}",
     intermediates,
+    f"/work/grapheneos/prebuilts/clang/host/linux-x86/{clang}",
     f"/work/phone/{target.name}/symbols",
   ]
   host.logged(host.budgeted(host.admits(), "jf-inspect", "4G", "90m", host.container_argv(box, command)), fp"{cache}/logs/{target.name}-inspect.log")
@@ -232,7 +234,11 @@ proc services(place: Path) -> Result[Check, Error] {
 ## Symbols for every native program, to read a crash log of exactly these images with. Once Soong's files are gone they cannot be made again.
 proc symbols(place: Path) -> Result[Check, Error] {
   let report: Symbols = json.read(fp"{place}/symbols.json")?.require()?
-  checked("symbols", report.missing, f"kept for {report.programs} programs, the kernel included")
+  # What these hold was delivered without symbols, so no build here can have them.
+  let delivered = fp"{root}/tools/inspect/without_symbols.txt".read_lines()?
+  let lost = [name for name in report.missing if [part for part in delivered if part in name].is_empty()]
+  let kept = report.programs - report.missing.len()
+  checked("symbols", lost, f"kept for {kept} of {report.programs} programs, the kernel included; the others are in {delivered.join(", ")}")
 }
 
 proc interfaces(place: Path) -> Result[Check, Error] {

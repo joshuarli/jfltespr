@@ -48,7 +48,7 @@ Without them the first ARMv7 product and a fifth of the second took 76 GB. Once 
 
 ## Symbols for crash logs
 
-Android's crash logs name each library by its build ID and give addresses in it. The files in the images are stripped, so those addresses mean nothing without the unstripped file of the same build. `tools/inspect.xsh TARGET` finds that file for every native program in a phone's images, and the kernel's `vmlinux`, and keeps them in `phone/TARGET/symbols` beside the boot images. Its `symbols` check names every program that has none.
+Android's crash logs name each library by its build ID and give addresses in it. The files in the images are stripped, so those addresses mean nothing without the unstripped file of the same build. `tools/inspect.xsh TARGET` finds that file for every native program in a phone's images, the compiler's runtime libraries included, and the kernel's `vmlinux`, and keeps them in `phone/TARGET/symbols` beside the boot images. Its `symbols` check names every program that has none, except in the ready-made apps of `tools/inspect/without_symbols.txt`, which came without.
 
 Run it before deleting `soong/`. The unstripped files exist only there: this kind of build leaves `target/product/DEVICE/symbols` empty. Images whose symbols are lost have to be built again before they go on a phone.
 

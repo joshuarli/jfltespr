@@ -1,7 +1,7 @@
 #!/bin/sh
 # Takes a phone build apart into DEST: the files of each image, the contents of its APEX packages, the parts of each boot
-# image, and lists of what they hold. Runs in the build container. Usage: unpack.sh PRODUCT_OUT HOST_BIN BOOT_IMAGES KERNEL_OUT DEST INTERMEDIATES SYMBOLS
-# BOOT_IMAGES is a directory of finished boot images. DEST must not exist. SYMBOLS keeps the symbols that symbols.py finds in INTERMEDIATES.
+# image, and lists of what they hold. Runs in the build container. Usage: unpack.sh PRODUCT_OUT HOST_BIN BOOT_IMAGES KERNEL_OUT DEST INTERMEDIATES CLANG SYMBOLS
+# BOOT_IMAGES is a directory of finished boot images. DEST must not exist. SYMBOLS keeps the symbols that symbols.py finds in INTERMEDIATES and CLANG.
 set -eu
 product=$1
 export PATH="$2:$PATH"
@@ -9,7 +9,8 @@ boots=$3
 kernel=$4
 dest=$5
 intermediates=$6
-symbols=$7
+clang=$7
+symbols=$8
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 mkdir -p "$dest/root" "$dest/apex" "$dest/boot"
 
@@ -63,4 +64,4 @@ find "$root" "$dest/apex" -type f -exec sh -c '
         awk -v file="$file" "/\(NEEDED\)/ { gsub(/.*\[|\].*/, \"\"); print file, \$0 }" "$dynamic"
     done' files "$dest/dynamic" {} + > "$dest/needed"
 rm "$dest/dynamic"
-python3 "$here/symbols.py" "$dest" "$intermediates" "$kernel" "$symbols"
+python3 "$here/symbols.py" "$dest" "$intermediates" "$clang" "$kernel" "$symbols"
