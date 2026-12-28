@@ -85,6 +85,14 @@ proc check_exclusions() {
   )
 }
 
+## Whether the kernel holds GrapheneOS's restrictions for a system app. Android starts without them and only hides their switches.
+proc check_restrictions() {
+  # Every bit of `SELinuxFlags.ALL_RESTRICTIONS`, and the same without executable memory, which drawing in software needs.
+  let wanted = ["1ff", "1fe"]
+  let flags = android.shell(device, "su 0 sh -c 'cat /proc/$(pidof com.android.systemui)/attr/grapheneos_flags'")
+  android.report(device, "app restrictions", flags in wanted, flags)
+}
+
 # The parts of the screen that carry a label, as uiautomator describes them. While the screen changes there may be none.
 proc labels() {
   let nodes = android.shell(device, "uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 && cat /data/local/tmp/screen.xml").split("<node ")
@@ -143,6 +151,7 @@ let _ = android.shell(device, "svc power stayon true; locksettings set-disabled 
 android.check_system(device, memory, ! real)
 check_display()
 check_exclusions()
+check_restrictions()
 android.check_app_lifecycle(device)
 android.records(device)
 android.power_off(device, first)

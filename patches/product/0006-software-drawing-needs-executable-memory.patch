@@ -1,0 +1,24 @@
+Let apps draw in software when the kernel can forbid executable memory
+
+GrapheneOS keeps system apps from making memory executable, and the owner can
+extend that to any app. On a phone without a driver for its graphics processor
+SwiftShader draws, and it compiles its shaders inside the app, so the home
+screen, the status bar and the setup wizard crash at their first frame. Lift
+only that restriction, only while SwiftShader draws and not for isolated
+processes, which never do.
+
+diff --git a/frameworks/base/core/java/com/android/internal/os/SELinuxFlags.java b/frameworks/base/core/java/com/android/internal/os/SELinuxFlags.java
+--- a/frameworks/base/core/java/com/android/internal/os/SELinuxFlags.java
++++ b/frameworks/base/core/java/com/android/internal/os/SELinuxFlags.java
+@@ -90,6 +90,11 @@ public class SELinuxFlags {
+             res &= ~RESTRICT_STORAGE_DYN_CODE_EXEC_FLAGS;
+         }
+ 
++        // SwiftShader compiles shaders to machine code in every process that draws.
++        if (!isIsolatedProcess && "pastel".equals(SystemProperties.get("ro.hardware.vulkan"))) {
++            res &= ~DENY_EXECMEM;
++        }
++
+         return res;
+     }
+ 
