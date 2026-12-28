@@ -34,7 +34,15 @@ After a build, `tools/graph.xsh` reads its Ninja graph and log: `query` finds ou
 
 ## Where things live
 
-Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CACHE`. The Android sources take 155 GB. Every tool writes its log to `logs/` there and prints the end of it when a command fails.
+Large inputs, outputs and logs stay in `~/.cache/jfltespr`, or in `$JFLTESPR_CACHE`. Every tool writes its log to `logs/` there and prints the end of it when a command fails.
+
+The Android sources take 116 GB. `manifests/local.xml` leaves out prebuilt projects that no target here uses. Build outputs go to `out/x86_64`, `out/armv7` and `out/arm64`, one directory for all products of an architecture, so that they share compiled files. Both ARMv7 products together take 65 GB, of which `soong/` holds 53 GB of intermediate files. They take that little because three settings leave out what nobody here reads:
+
+- C and C++ are compiled without debug information, except the C library, whose unwind tables need line tables on 32-bit ARM (`patches/build/0007`).
+- Rust is compiled without it too (`patches/build/0006`).
+- The dependency files that Ninja has already read into its log are deleted after each build.
+
+Without them the first ARMv7 product and a fifth of the second took 76 GB. Once an architecture's images are built and checked, its `soong/` directory can be deleted. The images in `target/product` and the tools in `host` are all that the checks and boots need. The next build then compiles everything again.
 
 ## Isolation and memory
 

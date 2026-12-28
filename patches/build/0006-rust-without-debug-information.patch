@@ -1,0 +1,18 @@
+Compile Rust without debug information
+
+Debug information was more than half of every native object, archive and
+unstripped library, and none of it reaches an image. Soong has a setting for C
+and C++, CLANG_DEFAULT_DEBUG_LEVEL, but none for Rust.
+
+diff --git a/build/soong/rust/config/global.go b/build/soong/rust/config/global.go
+--- a/build/soong/rust/config/global.go
++++ b/build/soong/rust/config/global.go
+@@ -59,7 +59,7 @@
+ 		"-Z unstable-options",
+ 		"-Z stack-protector=strong",
+ 		"-Z remap-cwd-prefix=.",
+-		"-C debuginfo=2",
++		"-C debuginfo=0",
+ 		"-C opt-level=3",
+ 		"-C overflow-checks=on",
+ 		"-C force-unwind-tables=yes",

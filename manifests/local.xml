@@ -15,4 +15,9 @@
   <remove-project name="device_google_stallion-kernels_6.1"/>
   <remove-project name="device_google_tangorpro-kernels_6.1"/>
   <remove-project name="device_google_tegu-kernels_6.1"/>
+  <remove-project name="platform/prebuilts/rust-toolchain/linux-arm64"/>
+  <remove-project name="platform/prebuilts/rust-toolchain/linux-musl-x86"/>
+  <remove-project name="platform/prebuilts/clang/host/linux-arm64"/>
+  <remove-project name="platform/prebuilts/go/linux-arm64"/>
+  <remove-project name="platform/prebuilts/remoteexecution-client"/>
 </manifest>

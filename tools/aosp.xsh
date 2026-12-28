@@ -147,6 +147,7 @@ proc soong(target: registry.Target, modules: List[Str]) {
   let devices = product_binds(target)?
   let environment: Map[Str] = {
     BUILD_DATETIME: lock.android.build_datetime,
+    CLANG_DEFAULT_DEBUG_LEVEL: "debug_level_0",
     BUILD_NUMBER: lock.android.build_number,
     BUILD_USERNAME: "jfltespr",
     BUILD_HOSTNAME: "builder",
@@ -211,6 +212,8 @@ proc pack_panels(target: registry.Target, panels: List[Str]) {
 proc build(target: registry.Target, modules: List[Str]) {
   apply_patches(target)
   soong(target, modules)
+  # Ninja has these dependency files of the C and C++ compiler in its own database and is told to keep them anyway.
+  run find ${fp"{cache}/out/{target.output}/soong/.intermediates"} -name "*.o.d" -delete
   if let rules = layout.layout(target.name) {
     check_boot_image(target, rules)
     if ! rules.panels.is_empty() { pack_panels(target, rules.panels) }

@@ -1,0 +1,17 @@
+Keep line tables in bionic
+
+On 32-bit ARM, Clang emits call frame directives only for code that has debug
+information, and bionic places a .cfi_undefined directive in clone() and in the
+start of a process. Without debug information these files do not assemble.
+
+diff --git a/bionic/libc/Android.bp b/bionic/libc/Android.bp
+--- a/bionic/libc/Android.bp
++++ b/bionic/libc/Android.bp
+@@ -95,6 +95,7 @@
+         "linux_bionic_supported",
+     ],
+     cflags: libc_common_flags + [
++        "-g1",
+         "-DUSE_SCUDO",
+     ],
+     asflags: libc_common_flags,
