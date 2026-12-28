@@ -21,7 +21,7 @@ Everything runs on a Linux x86_64 host without a phone. `make TASK` forwards to 
 | `check-jfltespr`, `check-whyred` | The phone's finished images taken apart and checked, as described below |
 | `rehearse-jfltespr`, `rehearse-whyred` | A phone's own Android images on the virtual phone's kernel and hardware, with the same checks |
 | `probe-virtual-armv7`, `probe-virtual-arm64` | The locked kernel booted alone with the kernel and binder probe |
-| `report-virtual-arm64` | The phones' diagnostic boot program, run on that kernel |
+| `report-virtual-armv7`, `report-virtual-arm64` | The phones' diagnostic boot program, run on that kernel |
 | `bpf-virtual-armv7` | Android's network BPF programs loaded one by one on the ARMv7 guest |
 | `userspace-virtual-armv7` | Android's ARMv7 linker, C library and shell, built and run on the guest |
 | `native-tools` | Soong's D8 wrapper and Turbine compiled to native programs with the locked GraalVM |

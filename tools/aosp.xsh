@@ -193,20 +193,21 @@ proc check_boot_image(target: registry.Target, rules: layout.Layout) {
   guard "ramdisk size: 0\n" not in header else { fail "boot.img has no ramdisk" }
 }
 
-## One boot image for each display panel, in `phone/TARGET` in the cache.
-proc pack_panels(target: registry.Target, panels: List[Str]) {
+## The boot images to write to the phone and to diagnose it with, for each display panel, in `phone/TARGET` in the cache.
+proc pack_boots(target: registry.Target, panels: List[Str]) {
   guard let kernel = registry.kernel(target.kernel ?? "") else { fail f"{target.name} has no kernel" }
   let repository = host.Bind(source: root, path: "/repo", writable: false)
   let command = [
     "/bin/sh",
-    "/repo/tools/phone/panels.sh",
+    "/repo/tools/phone/boots.sh",
+    f"{target.arch}",
     f"/work/out/{target.output}/target/product/{target.device}/boot.img",
     f"/work/out/{target.output}/host/linux-x86/bin",
     f"{registry.boot_directory(kernel, fp"/work/kernel/out-{kernel.board}")}",
     f"/work/phone/{target.name}",
     @panels,
   ]
-  host.logged(host.container_argv(container(false, {}, [repository])?, command), fp"{cache}/logs/{target.name}-panels.log")
+  host.logged(host.container_argv(container(false, {}, [repository])?, command), fp"{cache}/logs/{target.name}-boots.log")
 }
 
 proc build(target: registry.Target, modules: List[Str]) {
@@ -219,7 +220,7 @@ proc build(target: registry.Target, modules: List[Str]) {
   if staging.exists()? { run find $staging -mindepth 1 -maxdepth 1 -name f"{target.product}_generated_*" ! -name "*_ramdisk_image" -exec rm -rf "{}" "+" }
   if let rules = layout.layout(target.name) {
     check_boot_image(target, rules)
-    if ! rules.panels.is_empty() { pack_panels(target, rules.panels) }
+    pack_boots(target, rules.panels)
   }
   print f"built {modules.join(" ")} for {target.name}"
 }

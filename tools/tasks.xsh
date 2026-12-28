@@ -142,6 +142,13 @@ let catalog = task_runner.Catalog(
       effects: [.Write],
       action: .Argv(tool("armv7", [])),
     ),
+    task_runner.Step(
+      name: "report-virtual-armv7",
+      needs: ["kernel-virtual-armv7"],
+      resources: ["armv7-guest"],
+      effects: [.Write],
+      action: .Argv(tool("armv7", ["--probe=report"])),
+    ),
     @[
       task_runner.Step(
         name: f"{task}-virtual-arm64",
@@ -224,6 +231,7 @@ let catalog = task_runner.Catalog(
     task_runner.Task(name: "check-jfltespr", summary: "The same checks for the SPH-L720's images", targets: ["check-jfltespr"]),
     task_runner.Task(name: "probe-virtual-armv7", summary: "Boot the ARMv7 kernel under QEMU and run the kernel and binder probes", targets: ["probe-virtual-armv7"]),
     task_runner.Task(name: "probe-virtual-arm64", summary: "Boot the ARM64 kernel under QEMU and run the kernel and binder probes", targets: ["probe-virtual-arm64"]),
+    task_runner.Task(name: "report-virtual-armv7", summary: "Run the phones' diagnostic boot program on the ARMv7 kernel", targets: ["report-virtual-armv7"]),
     task_runner.Task(name: "report-virtual-arm64", summary: "Run the phones' diagnostic boot program on that kernel", targets: ["report-virtual-arm64"]),
     task_runner.Task(name: "bpf-virtual-armv7", summary: "Load Android's network BPF programs on the ARMv7 kernel", targets: ["bpf-virtual-armv7"]),
     task_runner.Task(name: "userspace-virtual-armv7", summary: "Build Android's ARMv7 linker, C library and shell and run them on the ARMv7 kernel", targets: ["userspace-virtual-armv7"]),

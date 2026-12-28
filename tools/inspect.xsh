@@ -28,7 +28,7 @@ proc unpack(target: registry.Target, rules: layout.Layout, board: Str, place: Pa
     "/repo/tools/inspect/unpack.sh",
     product,
     f"/work/out/{target.output}/host/linux-x86/bin",
-    if rules.panels.is_empty() { product } else { f"/work/phone/{target.name}" },
+    f"/work/phone/{target.name}",
     f"/work/kernel/out-{board}",
     f"/work/inspect/{target.name}",
     intermediates,

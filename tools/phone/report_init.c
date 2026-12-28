@@ -61,6 +61,20 @@ static void each(FILE *out, const char *directory, const char *file) {
     closedir(listing);
 }
 
+// Shows every file of DIRECTORY.
+static void all(FILE *out, const char *directory) {
+    char path[512];
+    struct dirent *entry;
+    DIR *listing = opendir(directory);
+    if (!listing) return;
+    while ((entry = readdir(listing))) {
+        if (entry->d_name[0] == '.') continue;
+        snprintf(path, sizeof(path), "%s/%s", directory, entry->d_name);
+        show(out, entry->d_name, path);
+    }
+    closedir(listing);
+}
+
 static void report(FILE *out) {
     struct utsname uts;
     uname(&uts);
@@ -83,6 +97,8 @@ static void report(FILE *out) {
     each(out, "/sys/class/thermal", "temp");
     each(out, "/sys/class/net", "uevent");
     show(out, "waiting devices", "/sys/kernel/debug/devices_deferred");
+    // What the kernel before this one left in memory, unless the bootloader cleared it.
+    all(out, "/sys/fs/pstore");
     int size = klogctl(3, buffer, sizeof(buffer) - 1);
     if (size > 0) {
         buffer[size] = 0;
@@ -129,8 +145,11 @@ int main(void) {
     mount("proc", "/proc", "proc", 0, NULL);
     mount("sysfs", "/sys", "sysfs", 0, NULL);
     mount("debugfs", "/sys/kernel/debug", "debugfs", 0, NULL);
+    mount("pstore", "/sys/fs/pstore", "pstore", 0, NULL);
     mount("configfs", "/config", "configfs", 0, NULL);
     FILE *console = fopen("/dev/console", "w");
+    // A kernel without a text screen has no console here, and only the serial port gets the report.
+    if (!console) console = fopen("/dev/null", "w");
     if (!console) return 1;
     // Drivers that wait for one another settle within seconds.
     sleep(10);
