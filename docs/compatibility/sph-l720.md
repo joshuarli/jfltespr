@@ -1,6 +1,6 @@
 # Android 17 on SPH-L720: compatibility
 
-What the locked sources (`sources.lock.json`) say about running GrapheneOS 2026121600 (Android 17) on a 32-bit-only Snapdragon 600. Everything here comes from source, configuration, builds and package metadata, or from a QEMU ARMv7 guest. Nothing was observed on a phone.
+What the locked sources (`sources.lock.json`) say about running GrapheneOS 2026121600 (Android 17) on a 32-bit-only Snapdragon 600. Everything here comes from source, configuration, builds and package metadata, or from QEMU ARMv7 guests. Nothing was observed on a phone.
 
 ## Verdict
 
@@ -9,7 +9,7 @@ What the locked sources (`sources.lock.json`) say about running GrapheneOS 20261
 | Android 17 framework, 32-bit userspace | Shown on an emulated CPU | A full 32-bit product boots to the launcher on a QEMU Cortex-A15 with 2 GiB, with SELinux enforcing. Settings, networking and the app lifecycle work. It needs the patches below. |
 | Android 17 on the Samsung 3.4 kernel | Ruled out | The network BPF loader needs Linux 5.10 or newer, and 3.4 has no `bpf()` syscall. |
 | Android 17 on a modern 32-bit kernel | Shown on an emulated CPU | Linux 7.2, the base of the mainline Galaxy S4 work, runs it with five small kernel patches. The network BPF loader refuses every 32-bit kernel, but the programs it guards load on ARMv7. |
-| A kernel and images for this phone | Build, never run | The same tree has drivers for the display, touchscreen, Wi-Fi, audio and charging, reported working on the GT-I9505. It builds with an SPH-L720 device tree, and Android's images for the phone fit its partitions. |
+| A kernel and images for this phone | Kernel built, never run. Images run on emulated hardware | The same tree has drivers for the display, touchscreen, Wi-Fi, audio and charging, reported working on the GT-I9505. It builds with an SPH-L720 device tree, and Android's images for the phone fit its partitions. Those images, unmodified, reach the home screen on the virtual phone's kernel at 2 GiB and pass every check there except the network, for which they have only Wi-Fi. |
 | Lineage 18.1 hardware services with Android 17 | Mostly need replacing | All of them are HIDL services, and only a few donor versions are still accepted. See below. |
 | Current Google Play packages on ARMv7 | Reach Google's servers; sign-in needs another Play services build | On an emulated phone with a network, Google's check-in server accepted the phone, and the Play Store opened its sign-in page. The only phone build of Play services at hand lacks a part that Android 15 and later need, so sign-in stops before asking for an account. That cause is inferred from the logs. |
 
