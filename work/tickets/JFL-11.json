@@ -1,0 +1,22 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-11"
+  },
+  "title": "Write the mixer settings for speaker and headphones",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Both phones discard sound because nothing connects the speaker and headphones.",
+  "recommendation": "Write the settings with the phone at hand.",
+  "done_when": [
+    "Sound plays through the speaker and headphones on the phone."
+  ],
+  "scope": [
+    "device"
+  ],
+  "capabilities": [
+    "phone-hardware"
+  ]
+}

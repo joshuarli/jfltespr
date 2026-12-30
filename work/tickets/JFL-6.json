@@ -1,0 +1,22 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-6"
+  },
+  "title": "Reproduce the Lineage 18.1 build",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The donor build has not been reproduced. It needs vendor blobs from an L720 firmware image.",
+  "recommendation": "Extract the blobs from a firmware image, keep them out of the repository and run the donor build.",
+  "done_when": [
+    "The donor build completes from pinned inputs."
+  ],
+  "scope": [
+    "device/jfltespr"
+  ],
+  "capabilities": [
+    "l720-firmware-image"
+  ]
+}

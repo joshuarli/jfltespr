@@ -1,0 +1,22 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-9"
+  },
+  "title": "Boot the SPH-L720 for the first time",
+  "priority": "P2",
+  "state": "open",
+  "problem": "Everything in `device/jfltespr` and its kernel is built but has never run on the phone.",
+  "recommendation": "First boot has to answer three questions: does Samsung's bootloader start this kernel without lk2nd, do the display, touch and Wi-Fi drivers work on the L720 revision, and which firmware files come from the phone. Avoid writing to its partitions where the bootloader allows it. Physical work waits for the phone and the owner's approval.",
+  "done_when": [
+    "Each question has an answer observed on the phone."
+  ],
+  "scope": [
+    "device/jfltespr"
+  ],
+  "capabilities": [
+    "sph-l720-phone"
+  ]
+}

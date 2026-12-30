@@ -1,0 +1,22 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-3"
+  },
+  "title": "Check Google Play after sign-in on ARM64",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Google Play runs up to the sign-in page on the virtual ARM64 target. Nothing past sign-in has been checked.",
+  "recommendation": "The owner starts `virt_arm.xsh --target=virtual-arm64-webview --play` on the build host and signs in with a test account. Then check store, download, update and push messages.",
+  "done_when": [
+    "Store, download, update and push messages each have a recorded result."
+  ],
+  "scope": [
+    "tools/play"
+  ],
+  "capabilities": [
+    "owner-test-account"
+  ]
+}

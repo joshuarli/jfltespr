@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-7"
+  },
+  "title": "Mount the build containers read-only",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The root filesystem of the build containers is writable.",
+  "recommendation": "Find out which steps write there, then mount it read-only with explicit scratch space.",
+  "done_when": [
+    "The build passes with a read-only root filesystem."
+  ],
+  "scope": [
+    "tools"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-2"
+  },
+  "title": "Find a WebView for 32-bit ARM",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Google sign-in on the SPH-L720 needs a WebView, and GrapheneOS builds its own for 64-bit processors only.",
+  "recommendation": "Find a maintained 32-bit ARM WebView, or record that nobody can sign in there.",
+  "done_when": [
+    "The compatibility report names a working WebView or states the limit."
+  ],
+  "scope": [
+    "docs/compatibility/sph-l720.md"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-4"
+  },
+  "title": "Put Google Play on the home screen",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The launcher drops icons of apps that are not installed yet, so Play Store cannot be placed at first boot. Swiping up did not open the app list on the slow ARMv7 guest, but the home screen menu does.",
+  "recommendation": "Try the swipe on a fast guest or the phone before changing anything.",
+  "done_when": [
+    "The app list opens with a swipe on a fast guest, or the cause is recorded."
+  ],
+  "scope": [
+    "tools/play"
+  ]
+}
