@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-5"
+  },
+  "title": "Compare Siso with Ninja",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The build uses Ninja, and Siso has not been measured.",
+  "recommendation": "Compare them on the same tree and cache state.",
+  "done_when": [
+    "Matched build times and the choice are recorded."
+  ],
+  "scope": [
+    "tools"
+  ]
+}

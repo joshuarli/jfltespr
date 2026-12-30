@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-8"
+  },
+  "title": "Add atomics to the 32-bit Arm BPF JIT",
+  "priority": "P4",
+  "state": "open",
+  "problem": "Every ARMv7 build here accepts interpreted BPF programs, which departs from Android's `BPF_JIT_ALWAYS_ON` hardening. The JIT lacks atomic operations, so traffic accounting is interpreted.",
+  "recommendation": "Weigh it against the device kernel work. ART, system_server and package installation already work on ARMv7.",
+  "done_when": [
+    "Traffic accounting runs through the JIT and `BPF_JIT_ALWAYS_ON` is set."
+  ],
+  "scope": [
+    "device/jfltespr"
+  ]
+}

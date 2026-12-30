@@ -1,0 +1,22 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-10"
+  },
+  "title": "Add phone services for sensors, lights, vibration and temperature",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The phone products have no hardware services for them.",
+  "recommendation": "Add them once the kernel side is known to work on the phone.",
+  "done_when": [
+    "Each service reports real values on the phone."
+  ],
+  "scope": [
+    "device"
+  ],
+  "capabilities": [
+    "sph-l720-phone"
+  ]
+}

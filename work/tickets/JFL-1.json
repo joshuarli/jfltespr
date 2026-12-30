@@ -1,0 +1,23 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/jfltespr",
+    "id": "JFL-1"
+  },
+  "title": "Get a Play services build that signs in on ARMv7",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Sign-in fails with the build at hand, most likely because it lacks a provider that Android 17 needs. See docs/compatibility/sph-l720.md. The mirrors that list a phone build for Android 12 or later (variant 190300, for example 26.49.65) require a browser check, so the owner has to fetch it.",
+  "recommendation": "Verify its signature, look for `GservicesProvider` in its manifest, put it at `play/mirror/gms-VERSION/base.apk` in the cache and start `virt_arm.xsh --play --fresh`. The owner signs in on its screen.",
+  "done_when": [
+    "Sign-in succeeds on the ARMv7 guest."
+  ],
+  "scope": [
+    "tools/play",
+    "docs/compatibility/sph-l720.md"
+  ],
+  "capabilities": [
+    "owner-supplied-play-services"
+  ]
+}

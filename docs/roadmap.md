@@ -1,6 +1,6 @@
 # Roadmap
 
-The plan of every open campaign. A campaign's section goes when it is finished and its lasting facts are in the topic documents. Small open items are in [TODO.md](../TODO.md).
+The plan of every open campaign. A campaign's section goes when it is finished and its lasting facts are in the topic documents. Small open items are in [work/tickets](../work/tickets).
 
 ## Second phone: Xiaomi Redmi Note 5 Pro (`whyred`)
 
